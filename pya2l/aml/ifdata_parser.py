@@ -317,8 +317,8 @@ class IfDataParser:
         self.token_idx = 0
         self.num_tokens = 0
         self.level = 0
-        if self.root is None:
-            self._diagnose("Parser not initialized properly", 0)
+        if self.root is None or self.root == Root():
+            self._diagnose("Parser not initialized properly (probably empty AML section)", 0)
             return {}, tuple(self._diagnostics)
 
         initial_stack = self.syntax_stack[:1]
