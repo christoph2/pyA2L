@@ -66,9 +66,19 @@ In action:
 My A2L file includes tons of files… Do I have to copy all of them to my current working directory?
 --------------------------------------------------------------------------------------------------
 
-No. There’s an environment variable called ``ASAP_INCLUDE``, which — if
-present — is used to search for ``/INCLUDE`` files. Conventions of your
-operating system hold. Just like C/C++ ``INCLUDE`` or good old ``PATH``.
+No. Pass an ordered list of directories with ``include_dirs`` when importing:
+
+.. code:: python
+
+   from pathlib import Path
+   from pya2l import import_a2l
+
+   session = import_a2l("my_ecu.a2l", include_dirs=[Path("shared/includes")])
+
+The current working directory and the directory of the including file are
+searched first, followed by ``include_dirs`` and the platform-separated
+``ASAP_INCLUDE`` environment variable. Relative API paths are resolved
+against the current working directory. This also applies to AML includes.
 
 How do I work with IF_DATA sections in A2L files?
 -------------------------------------------------

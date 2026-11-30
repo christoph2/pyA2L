@@ -49,10 +49,15 @@ Import options
    * - ``debug``
      - ``False``
      - Enable parser-level debug output.
+   * - ``include_dirs``
+     - An ordered sequence of ``str`` or ``pathlib.Path`` directories for
+       resolving A2L and A2ML ``/include`` files.
 
 Example:
 
 .. code-block:: python
+
+   from pathlib import Path
 
    from pya2l import DB
 
@@ -62,7 +67,19 @@ Example:
        local=True,
        progress_bar=False,
        loglevel="WARNING",
+       include_dirs=["shared/a2l", Path("shared/aml")],
    )
+
+Includes are searched in the current working directory, the directory of the file
+containing the directive, ``include_dirs`` in order, and finally the
+directories in ``ASAP_INCLUDE`` in order. Relative ``include_dirs`` paths
+are relative to the current working directory. Nested includes use the
+directory of the nested file as the including-file directory.
+
+The same option is available on ``A2LParser.parse()``, ``open_create()``,
+``open_existing()``, and the corresponding ``DB`` methods. For an existing
+database, it is only used if automatic recovery re-imports the A2L file.
+No process-wide environment variable needs to be changed.
 
 Export options
 -------------
