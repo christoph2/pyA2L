@@ -42,10 +42,12 @@ __all__ = [
 ]
 
 import importlib.resources
+import os
 import re
 import sys
 import typing
 import warnings
+from collections.abc import Sequence
 from io import TextIOWrapper
 from pathlib import Path
 
@@ -116,6 +118,7 @@ def import_a2l(
     force_overwrite: bool = False,
     output_dir: str | Path | None = None,
     progress_callback: ProgressCallback | None = None,
+    include_dirs: Sequence[str | os.PathLike[str]] | None = None,
 ) -> model.SessionProxy:
     """Import `.a2l` file to `.a2ldb` database.
 
@@ -153,6 +156,12 @@ def import_a2l(
         If provided, the database file will be created in this directory.
         Takes precedence over `local`. The directory must exist.
 
+    include_dirs: sequence of str or os.PathLike, optional
+        Additional directories for A2L and A2ML includes. Relative paths
+        are resolved against the current working directory. Search order is
+        current working directory, the including file's directory, these
+        directories in order, and finally ASAP_INCLUDE.
+
     Returns
     -------
     SQLAlchemy session object.
@@ -162,9 +171,6 @@ def import_a2l(
     OSError
         If database already exists and *force_overwrite* is ``False``, or if `output_dir` does not exist.
 
-    Note
-    ----
-    ``AML`` and ``IF_DATA`` sections are currently not processed.
     """
 
     A2LParser, _ = _get_a2lparser_symbols()
@@ -179,6 +185,7 @@ def import_a2l(
         loglevel=loglevel,
         progress_bar=progress_bar,
         output_dir=output_dir,
+        include_dirs=include_dirs,
     )
     session = db.session
     session.commit()
@@ -187,7 +194,9 @@ def import_a2l(
     return session
 
 
-def open_existing(file_name: str, loglevel: str = "INFO") -> model.SessionProxy:
+def open_existing(
+    file_name: str, loglevel: str = "INFO", include_dirs: Sequence[str | os.PathLike[str]] | None = None
+) -> model.SessionProxy:
     """Open an existing `.a2ldb` database.
 
     Parameters
@@ -195,6 +204,10 @@ def open_existing(file_name: str, loglevel: str = "INFO") -> model.SessionProxy:
     file_name: str
         Name of your database file, resulting from :meth:`import_a2l`.
         Extension `.a2ldb` not needed.
+
+    include_dirs: sequence of str or os.PathLike, optional
+        Include directories used if a corrupted database is re-imported.
+        See :func:`import_a2l` for the search order.
 
     Returns
     -------
@@ -225,6 +238,8 @@ def open_existing(file_name: str, loglevel: str = "INFO") -> model.SessionProxy:
         else:
             # Attempt recovery: delete corrupted DB and re-import from corresponding A2L
             a2l_fn, _ = path_components(in_memory=False, file_name=file_name)
+            if a2l_fn.suffix.lower() == ".a2ldb":
+                a2l_fn = a2l_fn.with_suffix(".a2l")
             try:
                 # Ensure the DB file is removed first
                 import os
@@ -245,6 +260,7 @@ def open_existing(file_name: str, loglevel: str = "INFO") -> model.SessionProxy:
                     encoding="latin-1",
                     loglevel=loglevel,
                     progress_bar=True,
+                    include_dirs=include_dirs,
                 )
             except Exception as e:
                 raise InvalidA2LDatabase(
@@ -252,20 +268,29 @@ def open_existing(file_name: str, loglevel: str = "INFO") -> model.SessionProxy:
                 ) from e
 
 
-def open_create(file_name: str, local: bool = False, encoding: str = "latin-1", loglevel: str = "INFO") -> model.SessionProxy:
+def open_create(
+    file_name: str,
+    local: bool = False,
+    encoding: str = "latin-1",
+    loglevel: str = "INFO",
+    include_dirs: Sequence[str | os.PathLike[str]] | None = None,
+) -> model.SessionProxy:
     """Open or create an A2LDB.
 
     Close the returned session (or use it as context manager) to ensure SQLite WAL
     state is checkpointed and database resources are released.
+
+    ``include_dirs`` is used when importing or recovering a database; see
+    :func:`import_a2l` for the search order.
     """
     from pathlib import Path
 
     _, path_components = _get_a2lparser_symbols()
     a2l_fn, db_fn = path_components(in_memory=False, file_name=file_name)
     if not db_fn.exists():
-        return import_a2l(a2l_fn, local=local, encoding=encoding, loglevel=loglevel)
+        return import_a2l(a2l_fn, local=local, encoding=encoding, loglevel=loglevel, include_dirs=include_dirs)
     else:
-        return open_existing(db_fn, loglevel)
+        return open_existing(a2l_fn, loglevel, include_dirs=include_dirs)
 
 
 def export_a2l(
@@ -320,6 +345,7 @@ class DB:
         progress_bar: bool = True,
         force_overwrite: bool = False,
         output_dir: str | Path | None = None,
+        include_dirs: Sequence[str | os.PathLike[str]] | None = None,
     ) -> model.SessionProxy:
         return import_a2l(
             file_name,
@@ -332,15 +358,24 @@ class DB:
             progress_bar,
             force_overwrite,
             output_dir=output_dir,
+            include_dirs=include_dirs,
         )
 
     @staticmethod
-    def open_existing(file_name: str, loglevel: str = "INFO") -> model.SessionProxy:
-        return open_existing(file_name, loglevel)
+    def open_existing(
+        file_name: str, loglevel: str = "INFO", include_dirs: Sequence[str | os.PathLike[str]] | None = None
+    ) -> model.SessionProxy:
+        return open_existing(file_name, loglevel, include_dirs=include_dirs)
 
     @staticmethod
-    def open_create(file_name: str, local: bool = False, encoding: str = "latin-1", loglevel: str = "INFO") -> model.SessionProxy:
-        return open_create(file_name, local, encoding, loglevel)
+    def open_create(
+        file_name: str,
+        local: bool = False,
+        encoding: str = "latin-1",
+        loglevel: str = "INFO",
+        include_dirs: Sequence[str | os.PathLike[str]] | None = None,
+    ) -> model.SessionProxy:
+        return open_create(file_name, local, encoding, loglevel, include_dirs=include_dirs)
 
     @staticmethod
     def export_a2l(db_name: str, output: TextIOWrapper | str | typing.Any = sys.stdout, encoding: str = "latin1"):  # noqa: UP007

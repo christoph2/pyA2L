@@ -61,9 +61,10 @@ py::object convert_table_value(const AsamVariantType& value, const char* encodin
     );
 }
 
-auto parse(const std::string& file_name, const std::string& encoding, const std::string& log_level) -> py::tuple {
+auto parse(const std::string& file_name, const std::string& encoding, const std::string& log_level,
+           const std::vector<std::string>& include_dirs) -> py::tuple {
 	auto logger = create_logger("a2l", convert_loglevel(log_level));
-	Preprocessor p{ convert_loglevel(log_level) };
+	Preprocessor p{ convert_loglevel(log_level), include_dirs };
 	py::list converted_tables{};
 
     std::chrono::steady_clock::time_point start1 = std::chrono::steady_clock::now();
@@ -105,17 +106,18 @@ auto parse(const std::string& file_name, const std::string& encoding, const std:
 /// Accumulated SQLAlchemy session cycles (held by Python's GC) can exhaust the
 /// process heap on memory-constrained CI runners.  A single PyGC_Collect() call
 /// usually reclaims enough memory for the retry to succeed.
-auto parse_with_gc_retry(const std::string& file_name, const std::string& encoding, const std::string& log_level)
+auto parse_with_gc_retry(const std::string& file_name, const std::string& encoding, const std::string& log_level,
+                         const std::vector<std::string>& include_dirs)
     -> py::tuple
 {
     try {
-        return parse(file_name, encoding, log_level);
+        return parse(file_name, encoding, log_level, include_dirs);
     } catch (const std::bad_alloc&) {
         // Trigger Python's cyclic garbage collector to reclaim SQLAlchemy session
         // cycles that CPython's reference counter alone cannot free.  This releases
         // the heap pressure so the subsequent retry can allocate successfully.
         PyGC_Collect();
-        return parse(file_name, encoding, log_level);
+        return parse(file_name, encoding, log_level, include_dirs);
     }
 }
 
@@ -134,7 +136,8 @@ Node unmarshal(const py::bytes& data) {
 
 
 PYBIND11_MODULE(a2lparser_ext, m) {
-    m.def("parse", &parse_with_gc_retry, py::return_value_policy::move);
+    m.def("parse", &parse_with_gc_retry, py::arg("file_name"), py::arg("encoding"), py::arg("log_level"),
+          py::arg("include_dirs") = std::vector<std::string>{}, py::return_value_policy::move);
     m.def("process_sys_consts", &process_sys_consts, py::return_value_policy::move);
 	m.def("unmarshal", &unmarshal, py::return_value_policy::move);
 	// m.def("ifdata_lexer", &ifdata_lexer, py::return_value_policy::move);

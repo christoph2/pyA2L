@@ -1,9 +1,11 @@
 import gc
+import os
 import re
 import sys
 import traceback
 import typing
 from collections import defaultdict
+from collections.abc import Sequence
 from os import unlink
 from pathlib import Path
 from time import perf_counter
@@ -404,7 +406,18 @@ class A2LParser:
         loglevel: str = "INFO",
         progress_bar: bool = True,
         output_dir: str | Path | None = None,
+        include_dirs: Sequence[str | os.PathLike[str]] | None = None,
     ) -> model.A2LDatabase:
+        """Parse an A2L file, searching include_dirs before ASAP_INCLUDE."""
+        if isinstance(include_dirs, (str, os.PathLike)):
+            raise TypeError("include_dirs must be a sequence of paths, not a single path")
+        paths = []
+        if include_dirs is not None:
+            for path in include_dirs:
+                value = os.fspath(path)
+                if not isinstance(value, str):
+                    raise TypeError("include_dirs entries must be string paths")
+                paths.append(value)
         loglevel = loglevel.upper()
         effective_progress = progress_bar and sys.stderr.isatty() and loglevel not in ("ERROR", "CRITICAL")
         self.silent: bool = not effective_progress
@@ -430,7 +443,7 @@ class A2LParser:
 
             gc.collect()  # Free accumulated cyclic garbage before C++ memory allocation
             ext = _get_parser_ext()
-            keyword_counter, values, tables, aml_data = ext.parse(str(a2l_fn), encoding, loglevel)
+            keyword_counter, values, tables, aml_data = ext.parse(str(a2l_fn), encoding, loglevel, paths)
         except Exception as e:
             self.logger.error(f"Failed to parse {a2l_fn!r}: {e}")
             self.logger.error(traceback.format_exc())
