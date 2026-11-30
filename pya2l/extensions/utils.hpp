@@ -181,6 +181,7 @@ inline std::vector<std::string> split_path(std::optional<std::string> pth) {
         result.emplace_back(token);
         str.erase(0, pos + DELIM.length());
     }
+    result.emplace_back(str);
     return result;
 }
 

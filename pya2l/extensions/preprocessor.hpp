@@ -76,7 +76,7 @@ class Preprocessor {
     const std::string AML_TMP    = "_AML.tmp";
     const std::string IFDATA_TMP = "_IFDATA.tmp";
 
-    explicit Preprocessor(spdlog::level::level_enum log_level) :
+    explicit Preprocessor(spdlog::level::level_enum log_level, std::vector<std::string> configured_paths = {}) :
         tmp_a2l(A2L_TMP, true),
         tmp_aml(AML_TMP),
         tmp_ifdata(IFDATA_TMP, true),
@@ -84,6 +84,7 @@ class Preprocessor {
         ifdata_builder{ tmp_ifdata.handle() },
         m_finalized(false) {
         get_include_paths_from_env();
+        include_paths.insert(include_paths.begin(), configured_paths.begin(), configured_paths.end());
         m_filenames.a2l    = tmp_a2l.abs_path();
         m_filenames.aml    = tmp_aml.abs_path();
         m_filenames.ifdata = tmp_ifdata.abs_path();
@@ -276,7 +277,7 @@ class Preprocessor {
                         collect = false;
                         end     = false;
                     }
-                    if (a2ml == true) {
+                    if (a2ml == true && !include && token.payload() != "/include") {
                         if (token.token_class() == TokenClass::STRING) {
                             // tmp_aml() << "\"" << token.payload() << "\"";
                             tmp_aml() << token.payload();
