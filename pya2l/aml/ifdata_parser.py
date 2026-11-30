@@ -181,6 +181,23 @@ class ParsingError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class ParseDiagnostic:
+    """A recoverable problem; positions refer to the raw IF_DATA section."""
+
+    message: str
+    position: int
+    line: int
+    column: int
+    context: str
+
+
+@dataclass(frozen=True)
+class SectionDiagnostics:
+    section_index: int
+    diagnostics: tuple[ParseDiagnostic, ...]
+
+
 def create_ref_dict(tree) -> defaultdict:
     """
     Create a dictionary of references from the AML tree.
@@ -283,30 +300,39 @@ class IfDataParser:
                     self.logger.error(f"Failed to initialize parser: {str(e)}")
                     self.root = None
 
-    def parse(self, data) -> dict:
+    def parse(self, data, *, strict: bool = False) -> Any:
+        """Parse one section, recovering by default; strict mode raises ParsingError."""
+        result, _ = self.parse_with_diagnostics(data, strict=strict)
+        return result
+
+    def parse_with_diagnostics(self, data: str, *, strict: bool = False) -> tuple[Any, tuple[ParseDiagnostic, ...]]:
         """
-        Parse an IF_DATA section.
-
-        Args:
-            data: The IF_DATA section text
-
-        Returns:
-            A dictionary representing the parsed IF_DATA section
-
-        Raises:
-            ParsingError: If parsing fails
+        Return the parsed section and its diagnostics, isolated from other calls.
         """
+        self._data = data
+        self._strict = strict
+        self._diagnostics: list[ParseDiagnostic] = []
+        self._block_names = ["IF_DATA"]
+        self.tokens = []
+        self.token_idx = 0
+        self.num_tokens = 0
+        self.level = 0
         if self.root is None:
-            self.logger.warn("Parser not initialized properly, returning empty result")
-            return {}
+            self._diagnose("Parser not initialized properly", 0)
+            return {}, tuple(self._diagnostics)
 
+        initial_stack = self.syntax_stack[:1]
+        self.syntax_stack = initial_stack.copy()
+        result: Any = {}
         try:
-            # Tokenize the input
             lexer = IfDataLexer(data)
-            self.tokens = lexer.run()
-            self.token_idx = 0
-            self.level = 0
+            try:
+                self.tokens = lexer.run(recover=not strict)
+            except ValueError as exc:
+                raise ParsingError(str(exc)) from exc
             self.num_tokens = len(self.tokens)
+            for diagnostic in lexer.diagnostics:
+                self._diagnose(diagnostic.message, diagnostic.position)
 
             self.match(IfDataTokenType.BEGIN)
             self.match(IfDataTokenType.IDENT, "IF_DATA")
@@ -315,22 +341,60 @@ class IfDataParser:
             else:
                 result = self.enter(self.syntax_tos)
                 self.leave()
-            self.match(IfDataTokenType.END)
-            self.match(IfDataTokenType.IDENT, "IF_DATA")
+            self._close_block("IF_DATA")
             if self.token_idx != self.num_tokens:
                 token = self.current_token
                 raise ParsingError(f"Unexpected token after IF_DATA: {token.value!r}")
-
-            return result
         except EOFReached as e:
-            self.logger.error("Unexpected end of input")
-            raise ParsingError("Unexpected end of input") from e
+            if strict:
+                self.logger.error("Unexpected end of input")
+                raise ParsingError("Unexpected end of input") from e
+            self._diagnose("Unexpected end of input")
         except ParsingError as e:
-            self.logger.error(f"Error parsing IF_DATA: {e}")
-            raise
+            if strict:
+                self.logger.error(f"Error parsing IF_DATA: {e}")
+                raise
+            self._diagnose(str(e))
         except Exception as e:
-            self.logger.error(f"Error parsing IF_DATA: {e}")
-            raise ParsingError(f"Error parsing IF_DATA: {e}") from e
+            if strict:
+                raise ParsingError(f"Error parsing IF_DATA: {e}") from e
+            raise
+        finally:
+            self.syntax_stack = initial_stack
+            self.level = 0
+        return result, tuple(self._diagnostics)
+
+    def _diagnose(self, message: str, position: int | None = None) -> None:
+        if position is None:
+            position = self.tokens[self.token_idx].position if self.token_idx < self.num_tokens else len(self._data)
+        line = self._data.count("\n", 0, position) + 1
+        column = position - self._data.rfind("\n", 0, position)
+        diagnostic = ParseDiagnostic(message, position, line, column, "/".join(self._block_names))
+        self._diagnostics.append(diagnostic)
+        self.logger.warning(f"IF_DATA {diagnostic.context} at {line}:{column}: {message}")
+
+    def _close_block(self, name: str) -> None:
+        if self._strict:
+            self.match(IfDataTokenType.END)
+            self.match(IfDataTokenType.IDENT, name)
+            return
+        if self.token_idx >= self.num_tokens:
+            self._diagnose(f"Unexpected end of input; expected /end {name}")
+            return
+        if self.current_token.type != IfDataTokenType.END:
+            self._diagnose(f"Expected /end {name}, got {self.current_token.value!r}")
+            return
+        if self.token_idx + 1 >= self.num_tokens:
+            self._diagnose(f"Unexpected end of input; expected {name!r}")
+            self.consume()
+            return
+        end_tag = self.lookahead(1)
+        if end_tag.type == IfDataTokenType.IDENT and end_tag.value == name:
+            self.token_idx += 2
+            return
+        self._diagnose(f"Expected {name!r} after /end, got {end_tag.value!r}")
+        if end_tag.value not in self._block_names[:-1]:
+            self.token_idx += 2
 
     def block(self) -> dict:
         """
@@ -349,13 +413,58 @@ class IfDataParser:
 
         if tk_type == IfDataTokenType.IDENT:
             self.consume()
-            result = self.enter(self.syntax_tos.type)
-            self.leave()
-            self.match(IfDataTokenType.END)
-            self.match(IfDataTokenType.IDENT, tk_value)
-            return result
+            self._block_names.append(tk_value)
+            try:
+                result = self.enter(self.syntax_tos.type)
+                self.leave()
+                self._close_block(tk_value)
+                return result
+            finally:
+                self._block_names.pop()
         else:
-            raise TypeError(f"Expected IDENT got {tk_type}[{tk_value!r}].")
+            raise ParsingError(f"Expected IDENT got {tk_type}[{tk_value!r}].")
+
+    def _sync_tagged(self, start: int, names: set[str]) -> None:
+        """Skip a failed member, preserving known sibling and enclosing boundaries."""
+        if start < self.num_tokens and self.tokens[start].type == IfDataTokenType.BEGIN:
+            self.token_idx = start
+            nesting: list[str] = []
+            while self.token_idx < self.num_tokens:
+                token = self.current_token
+                if token.type == IfDataTokenType.BEGIN and self.token_idx + 1 < self.num_tokens:
+                    name = self.lookahead(1)
+                    if name.type != IfDataTokenType.IDENT:
+                        self.consume()
+                        continue
+                    nesting.append(name.value)
+                    self.token_idx += 2
+                elif token.type == IfDataTokenType.END:
+                    if self.token_idx + 1 >= self.num_tokens:
+                        return
+                    name = self.lookahead(1).value
+                    if not nesting or name in self._block_names:
+                        return
+                    if name != nesting[-1]:
+                        return
+                    nesting.pop()
+                    self.token_idx += 2
+                    if not nesting:
+                        return
+                else:
+                    self.consume()
+            return
+
+        if self.token_idx <= start:
+            self.token_idx = start + 1
+        while self.token_idx < self.num_tokens:
+            token = self.current_token
+            if token.type == IfDataTokenType.END:
+                return
+            if token.type == IfDataTokenType.BEGIN:
+                return
+            if token.type == IfDataTokenType.IDENT and token.value in names:
+                return
+            self.consume()
 
     def tagged_struct(self) -> dict:
         """
@@ -368,11 +477,11 @@ class IfDataParser:
 
         while True:
             # Check for end of struct
-            if self.current_token.type == IfDataTokenType.END:
+            if self.token_idx >= self.num_tokens or self.current_token.type == IfDataTokenType.END:
                 break
 
             # Get the token to check
-            if self.current_token.type == IfDataTokenType.BEGIN:
+            if self.current_token.type == IfDataTokenType.BEGIN and self.token_idx + 1 < self.num_tokens:
                 tk = self.lookahead(1)
             else:
                 tk = self.current_token
@@ -380,9 +489,34 @@ class IfDataParser:
             tk_type = tk.type
             tk_value = tk.value
 
+            if (
+                not self._strict
+                and self.current_token.type == IfDataTokenType.NONE
+                and not any(isinstance(node, Struct) for node in self.syntax_stack[:-1])
+            ):
+                self.consume()
+                continue
+
             # Check if the token is a valid member
             if tk_value not in self.syntax_tos.members:
-                break
+                ancestors = self.syntax_stack[:-1]
+                parent_tags = {
+                    name
+                    for node in ancestors
+                    if isinstance(node, (TaggedStruct, TaggedUnion))
+                    for name in node.members
+                }
+                if (
+                    self._strict
+                    or any(isinstance(node, Struct) for node in ancestors)
+                    or tk_value in parent_tags
+                    or tk_type not in (IfDataTokenType.IDENT,)
+                ):
+                    break
+                self._diagnose(f"Unknown tagged member {tk_value!r}")
+                start = self.token_idx
+                self._sync_tagged(start, set(self.syntax_tos.members) | parent_tags)
+                continue
 
             if tk_type == IfDataTokenType.IDENT:
                 elem = self.syntax_tos.members.get(tk_value)
@@ -401,14 +535,30 @@ class IfDataParser:
 
                     # Handle multiple values
                     while True:
-                        tmp_value = self.enter(elem.definition)
+                        start = self.token_idx
+                        try:
+                            tmp_value = self.enter(elem.definition)
+                            self.leave()
+                        except (ParsingError, EOFReached) as exc:
+                            if self._strict:
+                                raise
+                            self._diagnose(str(exc) or "Unexpected end of input")
+                            parent_names = {
+                                name
+                                for node in self.syntax_stack
+                                if isinstance(node, (TaggedStruct, TaggedUnion))
+                                for name in node.members
+                            }
+                            self._sync_tagged(start, parent_names)
+                            break
                         if tmp_value is not None:
                             result[tk_value].append(tmp_value)
-                        self.leave()
 
                         if not multiple:
                             break
 
+                        if self.token_idx >= self.num_tokens:
+                            break
                         if self.current_token.value != tk_value:
                             break
 
@@ -416,7 +566,7 @@ class IfDataParser:
                             break
             else:
                 token_type_name = IfDataTokenType(tk.type).name
-                self.logger.error(f"Invalid token {token_type_name} for tagged struct. Expected IDENT.")
+                raise ParsingError(f"Invalid token {token_type_name} for tagged struct. Expected IDENT.")
 
         # Process the results
         return_value = {}
@@ -469,11 +619,14 @@ class IfDataParser:
 
             # Handle block members
             if isinstance(member, Block):
-                result = self.enter(member.type)
-                self.leave()
-                self.match(IfDataTokenType.END)
-                self.match(IfDataTokenType.IDENT, tk_value)
-                return {tk_value: result}
+                self._block_names.append(tk_value)
+                try:
+                    result = self.enter(member.type)
+                    self.leave()
+                    self._close_block(tk_value)
+                    return {tk_value: result}
+                finally:
+                    self._block_names.pop()
             else:
                 # Handle other members
                 if isinstance(member, NullObject):
@@ -497,10 +650,47 @@ class IfDataParser:
         """
         result = []
 
-        for member in self.syntax_tos.members:
-            tmp_res = self.enter(member.node)
-            result.append(tmp_res)
-            self.leave()
+        members = self.syntax_tos.members
+        for index, member in enumerate(members):
+            try:
+                tmp_res = self.enter(member.node)
+                self.leave()
+                result.append(tmp_res)
+            except (ParsingError, EOFReached) as exc:
+                if self._strict:
+                    raise
+                self._diagnose(str(exc) or "Unexpected end of input")
+                result.append(None)
+                enclosing_tags = {
+                    name
+                    for node in self.syntax_stack
+                    if isinstance(node, (TaggedStruct, TaggedUnion))
+                    for name in node.members
+                }
+                if self.token_idx >= self.num_tokens:
+                    result.extend([None] * (len(members) - index - 1))
+                    break
+                token = self.current_token
+                node = member.node
+                if isinstance(node, Referrer):
+                    if self.ref_dict is None:
+                        raise RuntimeError("AML references are not initialized")
+                    node = self.ref_dict[node.category][node.identifier]
+                if token.type in (IfDataTokenType.BEGIN, IfDataTokenType.END) or (
+                    token.type == IfDataTokenType.IDENT and token.value in enclosing_tags
+                ) or not isinstance(node, PDT):
+                    result.extend([None] * (len(members) - index - 1))
+                    break
+                if token.type == IfDataTokenType.IDENT and index + 1 < len(members):
+                    next_node = members[index + 1].node
+                    if isinstance(next_node, Referrer):
+                        if self.ref_dict is None:
+                            raise RuntimeError("AML references are not initialized")
+                        next_node = self.ref_dict[next_node.category][next_node.identifier]
+                    if not isinstance(next_node, PDT):
+                        result.extend([None] * (len(members) - index - 1))
+                        break
+                self.consume()
 
         return result
 

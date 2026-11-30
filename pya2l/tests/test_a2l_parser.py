@@ -567,7 +567,7 @@ def test_parse_if_data_rejects_malformed_input_and_recovers(parser, tmp_path, ra
     valid_section = session.query(model.Module).first().if_data[0]
 
     with pytest.raises(ParsingError, match=message):
-        session.parse_ifdata([model.IfData(raw=raw)])
+        session.parse_ifdata([model.IfData(raw=raw)], strict=True)
 
     assert session.parse_ifdata([valid_section]) == [
         {"XCP": {"DAQ_EVENT": {"FIXED_EVENT_LIST": {"EVENT": [0, 1]}}, "FLOAT_VALUE": 0.015}}
@@ -581,6 +581,28 @@ def test_parse_empty_if_data(parser, tmp_path):
     db.session.setup_ifdata_parser(loglevel="ERROR")
 
     assert db.session.parse_ifdata([model.IfData(raw="/begin IF_DATA /end IF_DATA")]) == [{}]
+
+
+def test_ifdata_session_recovers_sections_and_reports_per_section(parser, tmp_path):
+    a2l_file = tmp_path / "numeric_ifdata.a2l"
+    a2l_file.write_text(NUMERIC_IFDATA_A2L, encoding="latin-1")
+    db = parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
+    db.session.setup_ifdata_parser(loglevel="ERROR")
+    sections = [
+        model.IfData(raw="/begin IF_DATA XCP FLOAT_VALUE bad /end IF_DATA"),
+        model.IfData(raw="/begin IF_DATA XCP FLOAT_VALUE 1 /end IF_DATA"),
+        model.IfData(raw='/begin IF_DATA XCP TEXT_VALUE "unterminated'),
+    ]
+    results, diagnostics = db.session.parse_ifdata_with_diagnostics(sections)
+    assert len(results) == 3
+    assert results[1] == {"XCP": {"FLOAT_VALUE": 1}}
+    assert [entry.section_index for entry in diagnostics] == [0, 1, 2]
+    assert diagnostics[0].diagnostics
+    assert not diagnostics[1].diagnostics
+    assert any("Unterminated" in item.message for item in diagnostics[2].diagnostics)
+    assert db.session.parse_ifdata(sections) == results
+    with pytest.raises(ParsingError):
+        db.session.parse_ifdata(sections, strict=True)
 
 
 def test_parse_if_data_char_and_integer_float_values(parser, tmp_path):
@@ -632,7 +654,7 @@ def test_parse_if_data_rejects_unterminated_strings_and_comments(parser, tmp_pat
     db.session.setup_ifdata_parser(loglevel="ERROR")
 
     with pytest.raises(ParsingError, match="Unterminated IF_DATA"):
-        db.session.parse_ifdata([model.IfData(raw=raw)])
+        db.session.parse_ifdata([model.IfData(raw=raw)], strict=True)
 
 
 def test_parse_coeffs(parser, tmp_path):

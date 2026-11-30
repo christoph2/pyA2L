@@ -1,5 +1,5 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Any
 
@@ -29,6 +29,13 @@ class IfDataTokenType(IntEnum314):
 class IfDataToken:
     type: IfDataTokenType
     value: Any
+    position: int = field(default=-1, compare=False)
+
+
+@dataclass(frozen=True)
+class LexerDiagnostic:
+    message: str
+    position: int
 
 
 PAT_WS = re.compile(r"\s+")
@@ -79,11 +86,21 @@ class IfDataLexer:
         self.section_length = len(section)
         self.skip_list = skip_list
         self.pos = 0
+        self.diagnostics: list[LexerDiagnostic] = []
+        self._recover = False
 
-    def run(self) -> list[IfDataToken]:
+    def run(self, *, recover: bool = False) -> list[IfDataToken]:
         result = []
+        self.diagnostics = []
+        self._recover = recover
         while self.pos < self.section_length:
-            token = self.get_token()
+            try:
+                token = self.get_token()
+            except ValueError as exc:
+                if not recover:
+                    raise
+                self.diagnostics.append(LexerDiagnostic(str(exc), self.pos))
+                break
             if token is not None:
                 result.append(token)
         return result
@@ -96,14 +113,17 @@ class IfDataLexer:
         for code, expr, converter in EXPRESSIONS:
             match = expr.match(self.section, self.pos)
             if match:
+                position = self.pos
                 self.pos += match.end() - match.start()
                 text = match.group()
                 if code in self.skip_list:
                     return None
-                return IfDataToken(code, converter(text))
-        print(f"Invalid char {self.section[self.pos]!r}")
+                return IfDataToken(code, converter(text), position)
+        position = self.pos
+        value = self.section[position]
+        self.diagnostics.append(LexerDiagnostic(f"Invalid character {value!r}", position))
         self.pos += 1
-        return None
+        return IfDataToken(IfDataTokenType.NONE, value, position) if self._recover else None
 
 
 def ifdata_lexer(

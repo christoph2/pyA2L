@@ -45,7 +45,7 @@ from pya2l.utils import SingletonBase
 
 
 if TYPE_CHECKING:
-    pass  # IfDataParser is imported locally inside setup_ifdata_parser
+    from pya2l.aml.ifdata_parser import SectionDiagnostics
 
 
 DB_EXTENSION = "a2ldb"
@@ -5595,10 +5595,26 @@ class SessionProxy:
     def __exit__(self, exc_type, exc, tb) -> None:
         self.close()
 
-    def parse_ifdata(self, sections: Sequence["IfData"]) -> list[Any]:
+    def parse_ifdata(self, sections: Sequence["IfData"], *, strict: bool = False) -> list[Any]:
+        """Parse IF_DATA sections, recovering by default; use strict to raise on errors."""
+        results, _ = self.parse_ifdata_with_diagnostics(sections, strict=strict)
+        return results
+
+    def parse_ifdata_with_diagnostics(
+        self, sections: Sequence["IfData"], *, strict: bool = False
+    ) -> tuple[list[Any], tuple["SectionDiagnostics", ...]]:
+        """Return parsed sections and immutable diagnostics indexed by input section."""
+        from pya2l.aml.ifdata_parser import SectionDiagnostics
+
         if self._ifdata_parser is None or not self._ifdata_parser.root or not sections:
-            return []
-        return [self._ifdata_parser.parse(section.raw) for section in sections]
+            return [], ()
+        results = []
+        diagnostics = []
+        for index, section in enumerate(sections):
+            result, section_diagnostics = self._ifdata_parser.parse_with_diagnostics(section.raw, strict=strict)
+            results.append(result)
+            diagnostics.append(SectionDiagnostics(index, section_diagnostics))
+        return results, tuple(diagnostics)
 
 
 class A2LDatabase:

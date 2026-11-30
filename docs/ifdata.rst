@@ -399,10 +399,52 @@ whose AML schema has been loaded (i.e., the A2L file contained a
    result = parser.parse(raw_text)
    print(result)
 
-Invalid block delimiters and missing or incompatible primitive values raise
-``pya2l.aml.ifdata_parser.ParsingError``. This also applies to
-``session.parse_ifdata()`` and inspect objects that parse IF_DATA; a failed
-section is not silently omitted.
+Invalid input is recovered by default. Syntactically invalid tagged members
+are omitted, while missing or invalid positional struct fields are represented
+by ``None``. Successfully parsed data is retained where recovery is safe.
+Diagnostics are logged as warnings; inspect objects continue to expose the
+same parsed and raw data interfaces. Recovery cannot guarantee a complete or
+valid result, so check the diagnostics before relying on recovered values.
+
+Use the diagnostic APIs to obtain the result and immutable diagnostics from
+the same parse operation:
+
+.. code-block:: python
+
+   parsed, problems = parser.parse_with_diagnostics(raw_text)
+   for problem in problems:
+       print(problem.message, problem.line, problem.column, problem.context)
+
+   import pya2l.model as model
+
+   sections = session.query(model.Module).first().if_data
+   parsed_sections, section_problems = session.parse_ifdata_with_diagnostics(sections)
+   for section in section_problems:
+       for problem in section.diagnostics:
+           print(section.section_index, problem.position, problem.message)
+
+Positions are zero-based character offsets within the raw IF_DATA section;
+line and column are one-based. The session returns diagnostics for each input
+section in the same order as the parsed results. If a string or block comment
+is unterminated, parsing stops at that lexical boundary rather than guessing
+where it ends; subsequent independent IF_DATA sections are still parsed.
+An unavailable AML schema still yields an empty session result.
+
+For validation or compatibility with callers that require an exception,
+enable strict mode:
+
+.. code-block:: python
+
+   from pya2l.aml.ifdata_parser import ParsingError
+
+   try:
+       result = parser.parse(raw_text, strict=True)
+       parsed_sections = session.parse_ifdata(sections, strict=True)
+   except ParsingError as error:
+       print(error)
+
+Strict mode stops at the first parsing error. Unexpected implementation errors
+are not treated as recoverable input errors.
 
 String values retain escape sequences as written, without the surrounding
 quotes. Line comments and multiline block comments are ignored.
