@@ -500,12 +500,7 @@ class IfDataParser:
             # Check if the token is a valid member
             if tk_value not in self.syntax_tos.members:
                 ancestors = self.syntax_stack[:-1]
-                parent_tags = {
-                    name
-                    for node in ancestors
-                    if isinstance(node, (TaggedStruct, TaggedUnion))
-                    for name in node.members
-                }
+                parent_tags = {name for node in ancestors if isinstance(node, (TaggedStruct, TaggedUnion)) for name in node.members}
                 if (
                     self._strict
                     or any(isinstance(node, Struct) for node in ancestors)
@@ -662,10 +657,7 @@ class IfDataParser:
                 self._diagnose(str(exc) or "Unexpected end of input")
                 result.append(None)
                 enclosing_tags = {
-                    name
-                    for node in self.syntax_stack
-                    if isinstance(node, (TaggedStruct, TaggedUnion))
-                    for name in node.members
+                    name for node in self.syntax_stack if isinstance(node, (TaggedStruct, TaggedUnion)) for name in node.members
                 }
                 if self.token_idx >= self.num_tokens:
                     result.extend([None] * (len(members) - index - 1))
@@ -676,9 +668,11 @@ class IfDataParser:
                     if self.ref_dict is None:
                         raise RuntimeError("AML references are not initialized")
                     node = self.ref_dict[node.category][node.identifier]
-                if token.type in (IfDataTokenType.BEGIN, IfDataTokenType.END) or (
-                    token.type == IfDataTokenType.IDENT and token.value in enclosing_tags
-                ) or not isinstance(node, PDT):
+                if (
+                    token.type in (IfDataTokenType.BEGIN, IfDataTokenType.END)
+                    or (token.type == IfDataTokenType.IDENT and token.value in enclosing_tags)
+                    or not isinstance(node, PDT)
+                ):
                     result.extend([None] * (len(members) - index - 1))
                     break
                 if token.type == IfDataTokenType.IDENT and index + 1 < len(members):
