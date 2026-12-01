@@ -80,84 +80,84 @@ def _to_json_str(data: dict, indent: int | None = None) -> str:
 
 
 __all__ = [
+    "AMLSection",
+    "Alignment",
+    "Annotation",
+    "AxisDescr",
+    "AxisInfo",
+    "AxisPts",
+    "BitOperation",
+    "Blob",
+    "CachedBase",
+    "CalibrationMethod",
+    "Characteristic",
+    "CompuMethod",
+    "CompuTab",
+    "CompuTabVerb",
+    "CompuTabVerbRanges",
+    "DependentCharacteristic",
+    "ExtendedLimits",
+    # Infrastructure / base
+    "FilteredList",
+    "FixAxisPar",
+    "FixAxisParDist",
+    "Frame",
+    "Function",
+    "Group",
+    # Data containers / result types
+    "IfData",
+    "Instance",
+    "Limits",
+    "MatrixDim",
+    "MaxRefresh",
+    "Measurement",
+    "MemoryLayout",
+    "MemorySegment",
+    "MemoryType",
+    "ModCommon",
+    "ModPar",
+    "Module",
+    # A2L entity classes
+    "NoCompuMethod",
+    "NoModCommon",
+    "Overwrite",
     # Enumerations
     "PrgTypeLayout",
     "PrgTypeSegment",
-    "MemoryType",
-    "SegmentAttributeType",
-    # Data containers / result types
-    "IfData",
-    "Alignment",
-    "RecordLayoutBase",
+    "Project",
+    "RecordLayout",
     "RecordLayoutAxisPts",
     "RecordLayoutAxisRescale",
-    "RecordLayoutFncValues",
+    "RecordLayoutBase",
     "RecordLayoutDistOp",
+    "RecordLayoutFixNoAxisPts",
+    "RecordLayoutFncValues",
     "RecordLayoutIdentification",
     "RecordLayoutNoAxisPts",
     "RecordLayoutNoRescale",
     "RecordLayoutOffset",
     "RecordLayoutReserved",
     "RecordLayoutRipAddr",
-    "RecordLayoutSrcAddr",
     "RecordLayoutShiftOp",
-    "RecordLayoutFixNoAxisPts",
-    "FixAxisPar",
-    "FixAxisParDist",
-    "ExtendedLimits",
-    "Limits",
-    "MatrixDim",
-    "Annotation",
-    "DependentCharacteristic",
-    "VirtualCharacteristic",
-    "MaxRefresh",
-    "SymbolLink",
-    "AxisInfo",
-    "BitOperation",
-    "Overwrite",
+    "RecordLayoutSrcAddr",
+    "SegmentAttributeType",
     "SiExponents",
-    "UnitConversion",
-    "VarCriterion",
-    "VarCharacteristic",
-    "VarCombination",
-    # Infrastructure / base
-    "FilteredList",
-    "CachedBase",
-    # A2L entity classes
-    "NoCompuMethod",
-    "CompuTab",
-    "CompuTabVerb",
-    "CompuTabVerbRanges",
-    "CompuMethod",
-    "MemoryLayout",
-    "MemorySegment",
-    "ModPar",
-    "NoModCommon",
-    "ModCommon",
-    "RecordLayout",
-    "AxisPts",
-    "AxisDescr",
-    "Characteristic",
-    "Measurement",
-    "Function",
-    "Group",
     "StructureComponent",
-    "TypedefStructure",
-    "Instance",
-    "TypedefMeasurement",
+    "SymbolLink",
+    "Transformer",
     "TypedefAxis",
     "TypedefBlob",
     "TypedefCharacteristic",
-    "CalibrationMethod",
-    "Frame",
-    "VariantCoding",
-    "AMLSection",
+    "TypedefMeasurement",
+    "TypedefStructure",
     "Unit",
-    "Blob",
-    "Transformer",
+    "UnitConversion",
     "UserRights",
-    "Module",
-    "Project",
+    "VarCharacteristic",
+    "VarCombination",
+    "VarCriterion",
+    "VariantCoding",
+    "VirtualCharacteristic",
 ]
 
 T = TypeVar("T")
@@ -3094,12 +3094,7 @@ class AxisDescr(CachedBase):
         self.maxAxisPoints = axis.maxAxisPoints
         self.lowerLimit = axis.lowerLimit
         self.upperLimit = axis.upperLimit
-
-        self.compuMethod = (
-            CompuMethod.get(session, self._conversionRef, module_name)
-            if self._conversionRef != "NO_COMPU_METHOD"
-            else "NO_COMPU_METHOD"
-        )
+        self.compuMethod = CompuMethod.get(session, self._conversionRef, module_name)
         self.annotations = _annotations(session, axis.annotation)
         self.byteOrder = axis.byte_order.byteOrder if axis.byte_order else None
         self.curveAxisRef = Characteristic.get(session, axis.curve_axis_ref.curveAxis, module_name) if axis.curve_axis_ref else None
@@ -3227,11 +3222,7 @@ class Characteristic(CachedBase):
         self.deposit = RecordLayout.get(session, self.characteristic.deposit, module_name)
         self.maxDiff = self.characteristic.maxDiff
         self._conversionRef = self.characteristic.conversion
-        self.compuMethod = (
-            CompuMethod.get(session, self._conversionRef, module_name)
-            if self._conversionRef != "NO_COMPU_METHOD"
-            else "NO_COMPU_METHOD"
-        )
+        self.compuMethod = CompuMethod.get(session, self._conversionRef, module_name)
         self.lowerLimit = self.characteristic.lowerLimit
         self.upperLimit = self.characteristic.upperLimit
         self.annotations = _annotations(session, self.characteristic.annotation)
@@ -4334,11 +4325,7 @@ class TypedefMeasurement(CachedBase):
         self.accuracy = self.typedef.accuracy
         self.lowerLimit = self.typedef.lowerLimit
         self.upperLimit = self.typedef.upperLimit
-        self.compuMethod = (
-            CompuMethod.get(session, self._conversionRef, module_name)
-            if self._conversionRef != "NO_COMPU_METHOD"
-            else "NO_COMPU_METHOD"
-        )
+        self.compuMethod = CompuMethod.get(session, self._conversionRef, module_name)
         if self.typedef.address_type is not None:
             self.addressType = self.typedef.address_type.addressType
         else:
@@ -4388,18 +4375,12 @@ class TypedefAxis(CachedBase):
             raise ValueError(f"TYPEDEF_AXIS {name!r} does not exist.")
         self.name = name
         self.longIdentifier = self.typedef.longIdentifier
-        #
         self.inputQuantity = self.typedef.inputQuantity
         self._conversionRef = self.typedef.conversion
         self.maxAxisPoints = self.typedef.maxAxisPoints
         self.lowerLimit = self.typedef.lowerLimit
         self.upperLimit = self.typedef.upperLimit
-
-        self.compuMethod = (
-            CompuMethod.get(session, self._conversionRef, module_name)
-            if self._conversionRef != "NO_COMPU_METHOD"
-            else "NO_COMPU_METHOD"
-        )
+        self.compuMethod = CompuMethod.get(session, self._conversionRef, module_name)
         self.byteOrder = self.typedef.byte_order.byteOrder if self.typedef.byte_order else None
         self.deposit = self.typedef.deposit.mode if self.typedef.deposit else None
         self.extendedLimits = _create_extended_limits(self.typedef.extended_limits)
@@ -4533,11 +4514,7 @@ class TypedefCharacteristic(CachedBase):
         self.maxDiff = self.typedef.maxDiff
         self.lowerLimit = self.typedef.lowerLimit
         self.upperLimit = self.typedef.upperLimit
-        self.compuMethod = (
-            CompuMethod.get(session, self._conversionRef, module_name)
-            if self._conversionRef != "NO_COMPU_METHOD"
-            else "NO_COMPU_METHOD"
-        )
+        self.compuMethod = CompuMethod.get(session, self._conversionRef, module_name)
         self.axisDescriptions = [AxisDescr.get(session, a, module_name) for a in self.typedef.axis_descr]
         self.bitMask = self.typedef.bit_mask.mask if self.typedef.bit_mask else None
         self.byteOrder = self.typedef.byte_order.byteOrder if self.typedef.byte_order else None
