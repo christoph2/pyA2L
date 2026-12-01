@@ -317,8 +317,9 @@ class IfDataParser:
         self.token_idx = 0
         self.num_tokens = 0
         self.level = 0
-        if self.root is None or self.root == Root():
-            self._diagnose("Parser not initialized properly (probably empty AML section)", 0)
+        if self.root is None or not self.aml_available:
+            # Logging to noisy if there is no AML section, so just return empty result and diagnostics.
+            # self._diagnose("Parser not initialized properly (probably empty AML section)", 0)
             return {}, tuple(self._diagnostics)
 
         initial_stack = self.syntax_stack[:1]
@@ -363,6 +364,10 @@ class IfDataParser:
             self.syntax_stack = initial_stack
             self.level = 0
         return result, tuple(self._diagnostics)
+
+    @property
+    def aml_available(self) -> bool:
+        return not self.root == Root()
 
     def _diagnose(self, message: str, position: int | None = None) -> None:
         if position is None:
