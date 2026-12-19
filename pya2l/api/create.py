@@ -508,7 +508,10 @@ class Creator:
         module = self._module_cache.get(module_name)
         if module is not None:
             return module
-        module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
+        module = cast(
+            model.Module,
+            self.session.query(model.Module).filter(model.Module.name == module_name).first(),
+        )
         if not module:
             raise exceptions.StructuralError(f"Module '{module_name}' not found")
         self._module_cache[module_name] = module

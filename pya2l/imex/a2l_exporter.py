@@ -1439,7 +1439,7 @@ def export_db(db: A2LDatabase, out_path: Path | TextIO, module_name: str | None 
         write_raw_ifdata(out, safe_get(project, "if_data"))
         out.write("/end PROJECT\n")
     finally:
-        if close_out:
+        if close_out and out is not None:
             out.close()
         if query_only:
             try:

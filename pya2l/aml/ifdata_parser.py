@@ -278,8 +278,8 @@ class IfDataParser:
         self._session = session
         self._root = None
         self._initialized = False
-        self.syntax_stack = []
-        self.ref_dict = None
+        self.syntax_stack: list[Any] = []
+        self.ref_dict: dict[Any, Any] | None = None
         self.tokens = []
         self.token_idx = 0
         self.level = 0
