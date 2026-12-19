@@ -2,7 +2,7 @@ import pytest
 import sqlalchemy
 from sqlalchemy.orm import sessionmaker
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.api.create import (
     AxisPtsCreator,
     CharacteristicCreator,
