@@ -24,7 +24,6 @@ __copyright__ = """
    s. FLOSS-EXCEPTION.txt
 """
 __author__ = "Christoph Schueler"
-__version__ = "0.10.2"
 
 __all__ = [
     # Entry-point functions
@@ -32,6 +31,7 @@ __all__ = [
     "open_existing",
     "open_create",
     "export_a2l",
+    "install_rich_tracebacks",
     # Exceptions
     "InvalidA2LDatabase",
     "MathError",
@@ -41,7 +41,9 @@ __all__ = [
     "DB",
 ]
 
+import functools
 import importlib.resources
+import importlib.util
 import os
 import re
 import sys
@@ -52,12 +54,7 @@ from io import TextIOWrapper
 from pathlib import Path
 
 
-try:
-    from rich.traceback import install
-
-    RICH_AVAILABLE = True
-except ImportError:
-    RICH_AVAILABLE = False
+RICH_AVAILABLE = importlib.util.find_spec("rich") is not None
 
 import pya2l.model as model
 from pya2l.a2lparser import ProgressCallback
@@ -70,10 +67,26 @@ from pya2l.imex import (  # noqa: F401
 )
 from pya2l.logger import Logger
 from pya2l.templates import doTemplateFromText
+from pya2l.version import __version__  # noqa: F401
 
 
-if RICH_AVAILABLE:
-    install(show_locals=True, max_frames=3)  # Install custom exception handler.
+def install_rich_tracebacks(show_locals: bool = True, max_frames: int = 3) -> bool:
+    """Install Rich as the process-wide exception hook (opt-in).
+
+    Importing :mod:`pya2l` never touches ``sys.excepthook``. Call this function
+    explicitly, or set ``PYA2L_RICH_TRACEBACK=1`` to install it on import.
+    Returns ``True`` when Rich is available and the hook was installed.
+    """
+    try:
+        from rich.traceback import install
+    except ImportError:
+        return False
+    install(show_locals=show_locals, max_frames=max_frames)
+    return True
+
+
+if os.environ.get("PYA2L_RICH_TRACEBACK", "").lower() in ("1", "true", "yes", "on"):
+    install_rich_tracebacks()
 
 
 class InvalidA2LDatabase(Exception):
@@ -84,8 +97,11 @@ class InvalidA2LDatabase(Exception):
 
 a2l_logger = Logger("A2LDB", "INFO")
 
-with (importlib.resources.files("pya2l.cgen.templates") / "a2l.tmpl").open(encoding="utf8") as data:
-    A2L_TEMPLATE = data.read()
+
+@functools.cache
+def _get_a2l_template() -> str:
+    with (importlib.resources.files("pya2l.cgen.templates") / "a2l.tmpl").open(encoding="utf8") as data:
+        return data.read()
 
 
 _BLANK_BLOCKS = re.compile(r"(\r?\n)[ \t]*(\r?\n){2,}")
@@ -101,7 +117,7 @@ def _render_a2l(session: model.SessionProxy, encoding: str) -> str:
     """Render the in-memory session as A2L text with minimal blank blocks."""
 
     namespace = dict(session=session, model=model)
-    rendered = doTemplateFromText(A2L_TEMPLATE, namespace, formatExceptions=False, encoding=encoding)
+    rendered = doTemplateFromText(_get_a2l_template(), namespace, formatExceptions=False, encoding=encoding)
     # Collapse runs of >=2 empty lines (with optional whitespace) to a single blank line.
     return _BLANK_BLOCKS.sub(r"\1\1", rendered)
 
@@ -220,8 +236,6 @@ def open_existing(
     OSError
         If database already exists.
     """
-    from pathlib import Path
-
     _, path_components = _get_a2lparser_symbols()
     _, db_fn = path_components(in_memory=False, file_name=file_name)
 
@@ -242,8 +256,6 @@ def open_existing(
                 a2l_fn = a2l_fn.with_suffix(".a2l")
             try:
                 # Ensure the DB file is removed first
-                import os
-
                 try:
                     session.close()
                     db.close()
@@ -283,8 +295,6 @@ def open_create(
     ``include_dirs`` is used when importing or recovering a database; see
     :func:`import_a2l` for the search order.
     """
-    from pathlib import Path
-
     _, path_components = _get_a2lparser_symbols()
     a2l_fn, db_fn = path_components(in_memory=False, file_name=file_name)
     if not db_fn.exists():
@@ -306,7 +316,10 @@ def export_a2l(
         File encoding like "latin-1" or "utf-8".
     """
     session = open_existing(db_name)
-    data = _render_a2l(session, encoding)
+    try:
+        data = _render_a2l(session, encoding)
+    finally:
+        session.close()
     if isinstance(output, TextIOWrapper):
         output.write(data)
     else:

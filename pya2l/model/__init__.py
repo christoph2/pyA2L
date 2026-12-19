@@ -26,6 +26,7 @@ __copyright__ = """
 
 import datetime
 import mmap
+import os
 import pickle  # nosec B403 — only deserializes blobs written by pya2l's own AML parser (never untrusted data)
 import re
 import sqlite3
@@ -5639,13 +5640,20 @@ class A2LDatabase:
 
         self._session = SessionProxy(orm.Session(self._engine, autoflush=False, autocommit=False))
         self._metadata = Base.metadata
-        # Ensure tables exist and initialize metadata exactly once
-        Base.metadata.create_all(self.engine)
-        try:
-            existing_meta = self.session.query(MetaData).first()
-        except sa_exc.SQLAlchemyError:
-            # If querying metadata itself fails, leave initialization to callers
-            existing_meta = None
+        # For an existing database with the current schema version, skip the
+        # expensive create_all() (which probes every model table).
+        db_existed = bool(self.dbname) and os.path.exists(self.dbname)
+        existing_meta = None
+        if db_existed:
+            try:
+                existing_meta = self.session.query(MetaData).first()
+            except sa_exc.SQLAlchemyError:
+                # Missing MetaData table (legacy/empty database): create below.
+                self.session.rollback()
+                existing_meta = None
+        if existing_meta is None or existing_meta.schema_version != CURRENT_SCHEMA_VERSION:
+            # Ensure tables exist and initialize metadata exactly once
+            Base.metadata.create_all(self.engine)
         if existing_meta is None:
             if initialize:
                 # Fresh database: create initial metadata row.

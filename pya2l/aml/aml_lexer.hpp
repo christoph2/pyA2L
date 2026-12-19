@@ -15,7 +15,7 @@
 #include "types.hpp"
 
 
-static const std::regex AML_REGEX{ R"""(((/\*.*?\*/)|(//.*?$))|(\"[^\"]*?\")|(/begin|/end|block|enum|taggedstruct|taggedunion|struct|/include)|([;,=\*\{\}\[\]\(\)])|(char|long|uchar|ulong|int64|uint64|int|uint|double|float|float16)|(\b[a-zA-Z_][a-zA-Z_0-9.]*\b)|(\b([+\-]?(\d+([.]\d*)?([eE][+\-]?\d+)?|[.]\d+([eE][+\-]?\d+)?))\b)|(\b((0[xX][0-9a-fA-F]+)|([+\-]?[0-9]+))\b))""", std::regex_constants::ECMAScript };    // std::regex_constants::ECMAScript, std::regex::extended
+static const std::regex AML_REGEX{ R"""(((/\*.*?\*/)|(//.*?$))|(\"[^\"]*?\")|(/begin|/end|block|enum|taggedstruct|taggedunion|struct|/include)|([;,=\*\{\}\[\]\(\)])|(char|long|uchar|ulong|int64|uint64|int|uint|double|float|float16)|(\b[a-zA-Z_][a-zA-Z_0-9.]*\b)|(\b([+\-]?(\d+([.]\d*)?([eE][+\-]?\d+)?|[.]\d+([eE][+\-]?\d+)?))\b)|(\b((0[xX][0-9a-fA-F]+)|([+\-]?[0-9]+))\b))""", std::regex_constants::ECMAScript | std::regex_constants::optimize };    // std::regex_constants::ECMAScript, std::regex::extended
 
 enum class AmlTokenType : uint8_t {
     NONE = 0,
@@ -58,29 +58,52 @@ struct AmlToken {
 inline auto aml_lexer(const std::string& ifdata_section) -> std::vector<AmlToken> {
     std::vector<AmlToken> result;
 
-    std::smatch match;
-    std::string input{ ifdata_section };
-    size_t      skip{ 0 };
-    std::size_t current_line{ 1 };
-    std::size_t current_col{ 1 };
+    // Use std::smatch with string::const_iterator (not std::cmatch with
+    // const char*): libc++ has a much faster regex_search path for the
+    // string iterator type (roughly 4x faster on large A2ML sections).
+    std::smatch                 match;
+    const std::string&          input{ ifdata_section };
+    std::string::const_iterator cursor    = input.cbegin();
+    const std::string::const_iterator input_end = input.cend();
+    size_t                      skip{ 0 };
+    std::size_t                 current_line{ 1 };
+    std::size_t                 current_col{ 1 };
 
-    while (std::regex_search(input, match, AML_REGEX)) {
+    const auto advance = [&current_line, &current_col](std::string::const_iterator from, std::string::const_iterator to) {
+        for (auto p = from; p < to; ++p) {
+            if (*p == '\n') {
+                ++current_line;
+                current_col = 1;
+            }
+            else {
+                ++current_col;
+            }
+        }
+    };
+
+    // Search directly in the input buffer (instead of copying match.suffix()
+    // and the remaining input on every token) to keep lexing O(n).
+    while (std::regex_search(cursor, input_end, match, AML_REGEX)) {
+        const auto match_begin = match[0].first;
+        const auto match_end   = match[0].second;
+        advance(cursor, match_begin);
+
         auto     idx = 0;
         AmlToken tok{};
         tok.line = current_line;
         tok.col  = current_col;
-        for (auto x : match) {
+        for (const auto& x : match) {
             if ((x.matched) && (idx > 0)) {
-                const auto& tstr = x.str();
+                auto tstr = x.str();
                 auto base = 10;
                 switch (idx) {
                 case 1:
-                    tok.type = AmlTokenType::COMMENT;
-                    tok.value = x;
+                    tok.type  = AmlTokenType::COMMENT;
+                    tok.value = std::move(tstr);
                     break;
                 case 4: // TAG
-                    tok.type = AmlTokenType::TAG;
-                    tok.value = x.str().substr(1, std::size(x.str()) - 2);
+                    tok.type  = AmlTokenType::TAG;
+                    tok.value = tstr.size() >= 2 ? tstr.substr(1, tstr.size() - 2) : std::string{};
                     break;
                 case 5: // KW
                     if (tstr == "/end") {
@@ -103,7 +126,8 @@ inline auto aml_lexer(const std::string& ifdata_section) -> std::vector<AmlToken
                     }
                     else if (tstr == "struct") {
                         tok.type = AmlTokenType::STRUCT;
-                    } else if (tstr == "/include") {
+                    }
+                    else if (tstr == "/include") {
                         tok.type = AmlTokenType::INCLUDE;
                         skip     = 2;
                     }
@@ -183,8 +207,8 @@ inline auto aml_lexer(const std::string& ifdata_section) -> std::vector<AmlToken
                     }
                     break;
                 case 8: // IDENT
-                    tok.type = AmlTokenType::IDENT;
-                    tok.value = x;
+                    tok.type  = AmlTokenType::IDENT;
+                    tok.value = std::move(tstr);
                     break;
                 case 9: // INT
                 case 0x0f:
@@ -200,13 +224,13 @@ inline auto aml_lexer(const std::string& ifdata_section) -> std::vector<AmlToken
                     }
                     break;
                 default:
-                    std::cerr << "[ERROR (pya2l.AMLLexer)] Unhandled regex group " << idx << " for token '" << x.str() << "' at line " << current_line << ", col " << current_col << "\n";
+                    std::cerr << "[ERROR (pya2l.AMLLexer)] Unhandled regex group " << idx << " for token '" << tstr << "' at line " << current_line << ", col " << current_col << "\n";
                     break;
-
                 }
                 if (skip == 0) {
-                    result.push_back(tok);
-                } else {
+                    result.push_back(std::move(tok));
+                }
+                else {
                     --skip;
                 }
                 break;
@@ -214,31 +238,22 @@ inline auto aml_lexer(const std::string& ifdata_section) -> std::vector<AmlToken
             idx++;
         }
 
-        // Advance line/col tracking over the matched text
-        for (char ch : match[0].str()) {
-            if (ch == '\n') {
+        // Advance line/col tracking over the matched text.
+        advance(match_begin, match_end);
+        cursor = match_end;
+
+        // Skip whitespace explicitly: letting regex_search probe every
+        // whitespace character is roughly 10x slower than skipping it here.
+        while (cursor != input_end && std::isspace(static_cast<unsigned char>(*cursor))) {
+            if (*cursor == '\n') {
                 ++current_line;
                 current_col = 1;
-            } else {
+            }
+            else {
                 ++current_col;
             }
+            ++cursor;
         }
-        auto pos    = 0;
-        auto suffix = match.suffix().str();
-        while (true) {
-            auto ch = suffix[pos];
-            if (!std::isspace(ch)) {
-                break;
-            }
-            if (ch == '\n') {
-                ++current_line;
-                current_col = 1;
-            } else {
-                ++current_col;
-            }
-            ++pos;
-        }
-        input = suffix.substr(pos, std::size(suffix));
     }
 
     return result;

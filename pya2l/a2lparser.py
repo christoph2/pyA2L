@@ -364,23 +364,42 @@ def update_tables(session, tables):
             ("criterionName", "criterionValue"),
         ),
     }
-    combinations = session.query(model.VarForbiddenComb).all()
+    grouped: dict[str, list[tuple[str, list]]] = {}
     for table_type, name, values in tables:
+        grouped.setdefault(table_type, []).append((name, values))
+    for table_type, entries in grouped.items():
         master_table, tuple_table, assoc, counter, columns = MAP[table_type]
         if table_type == "VarForbiddenComb":
-            combi = combinations.pop(0)
+            combinations = session.query(model.VarForbiddenComb).order_by(model.VarForbiddenComb.rid).all()
+            for (_, values), combi in zip(entries, combinations):
+                result = update_tuple_table(tuple_table, values, columns)
+                session.add_all(result)
+                setattr(combi, counter, len(values))
+                combi.pairs.extend(result)
+            continue
+        # Resolve all master rows with one (chunked) query per table type
+        # instead of issuing a query for every tuple table entry.
+        names = list(dict.fromkeys(name for name, _ in entries))
+        instances: dict[str, typing.Any] = {}
+        chunk_size = 400
+        for start in range(0, len(names), chunk_size):
+            chunk = names[start : start + chunk_size]
+            rows = (
+                session.query(master_table)
+                .filter(master_table.name.in_(chunk))
+                .order_by(master_table.rid)
+                .all()
+            )
+            for inst in rows:
+                instances.setdefault(inst.name, inst)
+        for name, values in entries:
             result = update_tuple_table(tuple_table, values, columns)
             session.add_all(result)
-            setattr(master_table, counter, len(values))
-            combi.pairs.extend(result)
-            continue
-        result = update_tuple_table(tuple_table, values, columns)
-        session.add_all(result)
-        inst = session.query(master_table).filter(master_table.name == name).first()
-        if inst is not None:
-            setattr(inst, counter, len(values))
-            getattr(inst, assoc).extend(result)
-            session.add(inst)
+            inst = instances.get(name)
+            if inst is not None:
+                setattr(inst, counter, len(values))
+                getattr(inst, assoc).extend(result)
+                session.add(inst)
 
 
 class A2LParser:

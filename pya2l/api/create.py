@@ -500,6 +500,20 @@ class Creator:
             SQLAlchemy session object used to interact with the database
         """
         self.session = session
+        self._module_cache: dict[str, model.Module] = {}
+
+    def _get_module(self, module_name: str | None) -> model.Module | None:
+        """Return the module with the given name, caching lookups per creator instance."""
+        if not module_name:
+            return None
+        module = self._module_cache.get(module_name)
+        if module is not None:
+            return module
+        module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
+        if not module:
+            raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        self._module_cache[module_name] = module
+        return module
 
     def commit(self):
         """Commit the current transaction to the database."""
@@ -507,6 +521,7 @@ class Creator:
 
     def rollback(self):
         """Rollback the current transaction."""
+        self._module_cache.clear()
         self.session.rollback()
 
 
@@ -588,12 +603,7 @@ class AxisPtsCreator(
         model.AxisPts
             The newly created AxisPts instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the AxisPts instance
         axis_pts = model.AxisPts(
@@ -663,12 +673,7 @@ class BlobCreator(
         model.Blob
             The newly created Blob instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the Blob instance
         blob = model.Blob(name=name, longIdentifier=long_identifier, address=address, size=size)
@@ -755,12 +760,7 @@ class CharacteristicCreator(
         model.Characteristic
             The newly created Characteristic instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the Characteristic instance
         characteristic = model.Characteristic(
@@ -916,12 +916,7 @@ class CompuMethodCreator(Creator):
         model.CompuMethod
             The newly created CompuMethod instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the CompuMethod instance
         compu_method = model.CompuMethod(
@@ -1155,12 +1150,7 @@ class MeasurementCreator(
         model.Measurement
             The newly created Measurement instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the Measurement instance
         measurement = model.Measurement(
@@ -1976,7 +1966,7 @@ class ModuleCreator(Creator, HasIfData):
         inst = model.Instance(
             name=name,
             longIdentifier=long_identifier,
-            typeName=type_name,
+            typedefName=type_name,
             address=address,
         )
         inst.module = module
@@ -2191,16 +2181,12 @@ class InstanceCreator(
         address: int,
         module_name: str | None = None,
     ) -> model.Instance:
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         inst = model.Instance(
             name=name,
             longIdentifier=long_identifier,
-            typeName=type_name,
+            typedefName=type_name,
             address=address,
         )
         if module:
@@ -2331,12 +2317,7 @@ class FunctionCreator(Creator, HasAnnotation, HasIfData):
         model.Function
             The newly created Function instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the Function instance
         function = model.Function(name=name, longIdentifier=long_identifier)
@@ -2528,12 +2509,7 @@ class GroupCreator(Creator, HasAnnotation, HasFunctionList, HasIfData):
         model.Group
             The newly created Group instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the Group instance
         group = model.Group(groupName=group_name, groupLongIdentifier=group_long_identifier)
@@ -2653,12 +2629,7 @@ class RecordLayoutCreator(Creator):
         model.RecordLayout
             The newly created RecordLayout instance
         """
-        # Find the module if module_name is provided
-        module = None
-        if module_name:
-            module = self.session.query(model.Module).filter(model.Module.name == module_name).first()
-            if not module:
-                raise exceptions.StructuralError(f"Module '{module_name}' not found")
+        module = self._get_module(module_name)
 
         # Create the RecordLayout instance
         record_layout = model.RecordLayout(name=name)

@@ -1440,7 +1440,10 @@ class CachedBase:
     """
 
     _cache: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
-    _fallback_cache: dict[int, dict[tuple[str, str | None, tuple[Any, ...]], Any]] = {}
+    # Maps id(session) to (weakref or None, cache bucket) for sessions that
+    # cannot be used as WeakKeyDictionary keys.
+    _fallback_cache: dict[int, tuple[Any, dict[tuple[str, str | None, tuple[Any, ...]], Any]]] = {}
+    _fallback_cache_limit: int = 64
     _strong_ref: collections.deque = collections.deque(maxlen=DB_CACHE_SIZE)
 
     @classmethod
@@ -1458,16 +1461,34 @@ class CachedBase:
             cache = cls._cache.get(session)
         except TypeError:
             key = id(session)
-            cache = cls._fallback_cache.get(key)
-            if cache is None:
-                cache = {}
-                cls._fallback_cache[key] = cache
+            entry = cls._fallback_cache.get(key)
+            if entry is not None and (entry[0] is None or entry[0]() is session):
+                return entry[1]
+            cache = {}
+            try:
+                ref = weakref.ref(session, cls._make_fallback_cleanup(key))
+            except TypeError:
+                ref = None
+                if len(cls._fallback_cache) >= cls._fallback_cache_limit:
+                    cls._fallback_cache.pop(next(iter(cls._fallback_cache)))
+            cls._fallback_cache[key] = (ref, cache)
             return cache
 
         if cache is None:
             cache = {}
             cls._cache[session] = cache
         return cache
+
+    @classmethod
+    def _make_fallback_cleanup(cls, key: int):
+        """Drop the fallback cache bucket as soon as its session is collected."""
+
+        def cleanup(ref):
+            entry = cls._fallback_cache.get(key)
+            if entry is not None and entry[0] is ref:
+                cls._fallback_cache.pop(key, None)
+
+        return cleanup
 
     @classmethod
     def clear(cls) -> None:

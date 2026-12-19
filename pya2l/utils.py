@@ -227,8 +227,11 @@ def detect_encoding(file_name: str = None, text: str = None) -> str:
         file_name = str(file_name)
     _logger.info("Detecting encoding...")
     if file_name:
+        # chardet.detect() only examines the first DEFAULT_MAX_BYTES bytes, so
+        # avoid reading a potentially huge file into memory in full.
+        max_bytes = getattr(chardet, "DEFAULT_MAX_BYTES", 200000)
         with open(file_name, "rb") as inf:
-            text = inf.read()
+            text = inf.read(max_bytes)
     encoding = chardet.detect(text, should_rename_legacy=True).get("encoding")
     _logger.info("Detected encoding %r", encoding)
     return encoding

@@ -8,6 +8,7 @@ of IF_DATA sections according to AML definitions.
 The main class is IfDataParser which handles the parsing of IF_DATA sections.
 """
 
+import bisect
 from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -275,7 +276,9 @@ class IfDataParser:
             loglevel: The logging level
         """
         self.logger = Logger("IF_DATA", loglevel)
-        self.root = None
+        self._session = session
+        self._root = None
+        self._initialized = False
         self.syntax_stack = []
         self.ref_dict = None
         self.tokens = []
@@ -283,22 +286,36 @@ class IfDataParser:
         self.level = 0
         self.num_tokens = 0
 
-        # Initialize from session
-        aml_section = session.query(model.AMLSection).first()
-        if aml_section and aml_section.parsed:
+    @property
+    def root(self) -> Any:
+        if not getattr(self, "_initialized", True):
+            self._load_aml()
+        return getattr(self, "_root", None)
+
+    @root.setter
+    def root(self, value: Any) -> None:
+        self._root = value
+
+    def _load_aml(self) -> None:
+        """Load AML definitions from the session on first use."""
+        self._initialized = True
+        aml_section = self._session.query(model.AMLSection).first()
+        if not (aml_section and aml_section.parsed):
+            return
+        try:
+            aml_root = unmarshal(aml_section.parsed)
+        except (RuntimeError, Exception) as e:
+            self.logger.error(f"Failed to unmarshal AML section: {e}")
+            return
+        root = self.traverse(aml_root)
+        if root and root.members:
             try:
-                aml_root = unmarshal(aml_section.parsed)
-            except (RuntimeError, Exception) as e:
-                self.logger.error(f"Failed to unmarshal AML section: {e}")
-                return
-            self.root = self.traverse(aml_root)
-            if self.root and self.root.members:
-                try:
-                    self.syntax_stack = [toplevel_ifdata(self.root)]
-                    self.ref_dict = create_ref_dict(self.root)
-                except (ValueError, TypeError) as e:
-                    self.logger.error(f"Failed to initialize parser: {str(e)}")
-                    self.root = None
+                self.syntax_stack = [toplevel_ifdata(root)]
+                self.ref_dict = create_ref_dict(root)
+            except (ValueError, TypeError) as e:
+                self.logger.error(f"Failed to initialize parser: {str(e)}")
+                root = None
+        self._root = root
 
     def parse(self, data, *, strict: bool = False) -> Any:
         """Parse one section, recovering by default; strict mode raises ParsingError."""
@@ -313,6 +330,7 @@ class IfDataParser:
         self._strict = strict
         self._diagnostics: list[ParseDiagnostic] = []
         self._block_names = ["IF_DATA"]
+        self._newlines: list[int] | None = None
         self.tokens = []
         self.token_idx = 0
         self.num_tokens = 0
@@ -369,11 +387,19 @@ class IfDataParser:
     def aml_available(self) -> bool:
         return not self.root == Root()
 
+    def _line_col(self, position: int) -> tuple[int, int]:
+        newlines = self._newlines
+        if newlines is None:
+            newlines = [idx for idx, ch in enumerate(self._data) if ch == "\n"]
+            self._newlines = newlines
+        idx = bisect.bisect_left(newlines, position)
+        last_newline = newlines[idx - 1] if idx > 0 else -1
+        return idx + 1, position - last_newline
+
     def _diagnose(self, message: str, position: int | None = None) -> None:
         if position is None:
             position = self.tokens[self.token_idx].position if self.token_idx < self.num_tokens else len(self._data)
-        line = self._data.count("\n", 0, position) + 1
-        column = position - self._data.rfind("\n", 0, position)
+        line, column = self._line_col(position)
         diagnostic = ParseDiagnostic(message, position, line, column, "/".join(self._block_names))
         self._diagnostics.append(diagnostic)
         self.logger.warning(f"IF_DATA {diagnostic.context} at {line}:{column}: {message}")

@@ -41,20 +41,11 @@ from mako.template import Template
 
 
 def indentText(text: str, leftmargin: int = 0):
-    return "\n".join(
-        [
-            (
-                "%s%s"
-                % (
-                    (" " * leftmargin),
-                    line,
-                )
-                if line
-                else ""
-            )
-            for line in text.splitlines()
-        ]
-    )
+    lines = text.splitlines()
+    if leftmargin == 0:
+        return "\n".join(lines)
+    prefix = " " * leftmargin
+    return "\n".join(f"{prefix}{line}" if line else "" for line in lines)
 
 
 # TODO: rename to 'renderTemplate'!
@@ -62,12 +53,14 @@ def indentText(text: str, leftmargin: int = 0):
 
 def doTemplate(
     tmpl,
-    namespace={},
+    namespace=None,
     leftMargin=0,
     rightMargin=80,
     formatExceptions=True,
     encoding="utf-8",
 ):
+    if namespace is None:
+        namespace = {}
     buf = StringIO()
     ctx = Context(buf, **namespace)
     try:
@@ -84,12 +77,14 @@ def doTemplate(
 
 def doTemplateFromText(
     tmpl,
-    namespace={},
+    namespace=None,
     leftMargin=0,
     rightMargin=80,
     formatExceptions=True,
     encoding="utf-8",
 ):
+    if namespace is None:
+        namespace = {}
     buf = StringIO()
     ctx = Context(buf, **namespace)
     try:

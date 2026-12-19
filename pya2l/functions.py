@@ -80,6 +80,7 @@ from pya2l import exceptions
 POW = re.compile(r"pow\s*\((?P<params>.*?)\s*\)", re.IGNORECASE)
 SYSC = re.compile(r"sysc\s*\((?P<param>.*?)\s*\)", re.IGNORECASE)
 HEX_INT = re.compile(r"0x[0-9a-fA-F]+")
+MATH_FUNCTIONS = re.compile("abs|acos|asin|atan|cos|cosh|exp|log|log10|pow|sin|sinh|sqrt|tan|tanh", re.IGNORECASE)
 
 
 @dataclass
@@ -251,12 +252,17 @@ class RatFunc:
 
     def __init__(self, coeffs: Coeffs):
         a, b, c, d, e, f = (coeffs.a, coeffs.b, coeffs.c, coeffs.d, coeffs.e, coeffs.f)
+        self._p_coeffs = (a, b, c)
+        self._q_coeffs = (d, e, f)
         self.p = np.poly1d([a, b, c])
         self.q = np.poly1d([d, e, f])
         self.p_inv: np.poly1d | None
         if self.p.order == 1 and self.q.order == 0:
-            self.p_inv = np.poly1d([(f / b), -((f * c) / (b * f))])
+            inv_a, inv_b = f / b, -((f * c) / (b * f))
+            self._p_inv_coeffs: tuple[float, float] | None = (inv_a, inv_b)
+            self.p_inv = np.poly1d([inv_a, inv_b])
         else:
+            self._p_inv_coeffs = None
             self.p_inv = None
         self.coeffs = coeffs
 
@@ -267,7 +273,9 @@ class RatFunc:
         ----------
         p: int or float, scalar or numpy.ndarray
         """
-        return self.p(p) / self.q(p)
+        a, b, c = self._p_coeffs
+        d, e, f = self._q_coeffs
+        return (a * p * p + b * p + c) / (d * p * p + e * p + f)
 
     def int_to_physical(self, value):
         """Evaluate function INT ==> PHYS
@@ -281,7 +289,8 @@ class RatFunc:
         Currently inversion of quadratic functions isn't supported, only linear ones.
         """
         if self.p.order == 1 and self.q.order == 0:
-            return self.p_inv(value)
+            inv_a, inv_b = self._p_inv_coeffs
+            return inv_a * value + inv_b
         elif self.p.order == 0 and self.q.order == 1:
             return self.physical_to_int(value)  # Inverse functions are already inverted...
         elif self.p.order == 0 and self.q.order == 0:
@@ -340,15 +349,17 @@ class Linear:
 
     def int_to_physical(self, i):
         """"""  # noqa: DAR101, DAR201
-        return self.p(i)
+        return self.a * i + self.b
 
     def _eval_pti(self, p):
-        return (self.p - p).roots[0]
+        return (p - self.b) / self.a
 
     def physical_to_int(self, p):
         """"""  # noqa: DAR101, DAR201
         if hasattr(p, "__iter__"):
-            return np.array([self._eval_pti(i) for i in p])
+            if not isinstance(p, (list, tuple, np.ndarray)):
+                p = list(p)
+            return (np.asarray(p) - self.b) / self.a
         else:
             return self._eval_pti(p)
 
@@ -380,7 +391,6 @@ class LookupTable:
             self.default = Config.get("lookup_table_default")
         else:
             self.default = default
-        self.map_internal_to_phys_vec = np.vectorize(self.map_internal_to_phys)
 
     def map_internal_to_phys(self, value):
         return self.mapping.get(value, self.default)
@@ -388,9 +398,9 @@ class LookupTable:
     def int_to_physical(self, value):
         """"""  # noqa: DAR101, DAR201
         if hasattr(value, "__iter__"):
-            return self.map_internal_to_phys_vec(value)
+            return np.array([self.mapping.get(v, self.default) for v in value])
         else:
-            return self.map_internal_to_phys(value)
+            return self.mapping.get(value, self.default)
 
     def physical_to_int(self, p):
         """"""  # noqa: DAR101, DAR201
@@ -537,7 +547,7 @@ class FormulaBase(ABC):
         xs = {f"X{i}": v for i, v in enumerate(args, 1)}
         if len(args) == 1:  # In this case...
             xs["X"] = xs.get("X1")  # ... create an alias.
-        namespace = self.MATH_FUNCS
+        namespace = dict(self.MATH_FUNCS)
         namespace.update(xs)
         namespace.update(self.system_constants)
         namespace["sysc"] = self.sysc
@@ -545,7 +555,6 @@ class FormulaBase(ABC):
 
     @staticmethod
     def names_tolower(text: str) -> str:
-        MATH_FUNCTIONS = re.compile("abs|acos|asin|atan|cos|cosh|exp|log|log10|pow|sin|sinh|sqrt|tan|tanh", re.IGNORECASE)
         return MATH_FUNCTIONS.sub(lambda m: m.group(0).lower(), text)
 
     @abstractmethod
@@ -608,27 +617,9 @@ class Formula(FormulaBase):
         result = HEX_INT.sub(lambda m: str(int(m.group(0), 16)), result)
 
         # replace 'pow(a, b)' with '(a ** b)'
-        while True:
-            match = POW.search(result)
-            if match:
-                params = [p.strip() for p in match.group("params").split(",")]
-                pow_expr = "({} ** {})".format(*params)
-                head = result[: match.start()]
-                tail = result[match.end() :]
-                result = f"{head}{pow_expr}{tail}"
-            else:
-                break
+        result = POW.sub(lambda m: "({} ** {})".format(*[p.strip() for p in m.group("params").split(",")]), result)
         # replace 'sysc(a)' with concrete value
-        while True:
-            match = SYSC.search(result)
-            if match:
-                param = match.group("param").strip()
-                value = self.sysc(param)
-                head = result[: match.start()]
-                tail = result[match.end() :]
-                result = f"{head}{value}{tail}"
-            else:
-                break
+        result = SYSC.sub(lambda m: str(self.sysc(m.group("param").strip())), result)
         return result.strip()
 
     def int_to_physical(self, *args):
