@@ -63,7 +63,6 @@ class Sequence:
 
 
 class AMLPredefinedTypes(enum.IntEnum):
-    """"""
 
     PDT_CHAR = 0
     PDT_INT = 1
@@ -90,7 +89,6 @@ def map_predefined_type(name):
 
 
 class BaseType:
-    """ """
 
     _is_block = False
 
@@ -167,7 +165,7 @@ class TaggedUnion(BaseType):
             self.tags[key] = value
 
     def __repr__(self):
-        return f"TaggedUnion(name = '{self.name}', tags = {sorted(list(self.tags))}, members = {self.members})"
+        return f"TaggedUnion(name = '{self.name}', tags = {sorted(self.tags)}, members = {self.members})"
 
 
 class TaggedUnionMember(BaseType):
@@ -177,9 +175,7 @@ class TaggedUnionMember(BaseType):
         self.block_definition = block_definition
 
     def __repr__(self):
-        return "TaggedUnionMember(tag = {}, member = {}, block_definition = {})".format(
-            self.tag, self.member, self.block_definition
-        )
+        return f"TaggedUnionMember(tag = {self.tag}, member = {self.member}, block_definition = {self.block_definition})"
 
 
 class Member(BaseType):
@@ -232,9 +228,7 @@ class TaggedStructType(BaseType):
                 self.tags[mem.block_definition.tag] = mem
 
     def __repr__(self):
-        return "TaggedStructType(name = '{}', tags = {}, members = {})".format(
-            self.name, list(sorted(self.tags.keys())), self.members
-        )
+        return f"TaggedStructType(name = '{self.name}', tags = {sorted(self.tags.keys())}, members = {self.members})"
 
 
 class TaggedStructDefinition(BaseType):
@@ -263,9 +257,7 @@ class TaggedStructMember(BaseType):
         self.multiple = multiple
 
     def __repr__(self):
-        return "TaggedStructMember(taggedstruct_definition = {}, block_definition = {}, multiple = {})".format(
-            self.taggedstruct_definition, self.block_definition, self.multiple
-        )
+        return f"TaggedStructMember(taggedstruct_definition = {self.taggedstruct_definition}, block_definition = {self.block_definition}, multiple = {self.multiple})"
 
 
 class Declaration(BaseType):
@@ -296,9 +288,7 @@ class BlockDefinition(BaseType):
         return self.type_name.type_
 
     def __repr__(self):
-        return "BlockDefinition(tag = {}, type_name = {}, member = {} multiple = {})".format(
-            self.tag, self.type_name, self.member, self.multiple
-        )
+        return f"BlockDefinition(tag = {self.tag}, type_name = {self.type_name}, member = {self.member} multiple = {self.multiple})"
 
 
 class TypeDefinition(BaseType):

@@ -26,19 +26,16 @@ __copyright__ = """
 __author__ = "Christoph Schueler"
 
 __all__ = [
-    # Entry-point functions
-    "import_a2l",
-    "open_existing",
-    "open_create",
-    "export_a2l",
-    "install_rich_tracebacks",
-    # Exceptions
+    "DB",
     "InvalidA2LDatabase",
     "MathError",
     "RangeError",
     "StructuralError",
-    # Deprecated wrapper (kept for backwards compatibility)
-    "DB",
+    "export_a2l",
+    "import_a2l",
+    "install_rich_tracebacks",
+    "open_create",
+    "open_existing",
 ]
 
 import functools
@@ -53,7 +50,7 @@ from collections.abc import Sequence
 from io import TextIOWrapper
 from pathlib import Path
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.a2lparser import ProgressCallback
 from pya2l.exceptions import MathError, RangeError, StructuralError
 from pya2l.imex import (  # noqa: F401
@@ -89,8 +86,6 @@ if os.environ.get("PYA2L_RICH_TRACEBACK", "").lower() in ("1", "true", "yes", "o
 
 
 class InvalidA2LDatabase(Exception):
-    """"""
-
     pass
 
 
@@ -115,7 +110,7 @@ def _get_a2lparser_symbols():
 def _render_a2l(session: model.SessionProxy, encoding: str) -> str:
     """Render the in-memory session as A2L text with minimal blank blocks."""
 
-    namespace = dict(session=session, model=model)
+    namespace = {"session": session, "model": model}
     rendered = doTemplateFromText(_get_a2l_template(), namespace, formatExceptions=False, encoding=encoding)
     # Collapse runs of >=2 empty lines (with optional whitespace) to a single blank line.
     return _BLANK_BLOCKS.sub(r"\1\1", rendered)
@@ -202,7 +197,7 @@ def import_a2l(
         output_dir=output_dir,
         include_dirs=include_dirs,
     )
-    session = db.session
+    session = typing.cast(model.SessionProxy, db.session)
     session.commit()
     session.setup_ifdata_parser(loglevel=loglevel)
     session._a2l_db_owner = db  # Keep in-memory DB alive
@@ -258,7 +253,7 @@ def open_existing(
                 try:
                     session.close()
                     db.close()
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 - best-effort cleanup of broken handles
                     pass  # nosec
                 if os.path.exists(db_fn):
                     os.remove(db_fn)
@@ -302,9 +297,7 @@ def open_create(
         return open_existing(a2l_fn, loglevel, include_dirs=include_dirs)
 
 
-def export_a2l(
-    db_name: str, output: TextIOWrapper | str | typing.Any = sys.stdout, encoding: str = "latin1"
-) -> None:  # noqa: UP007
+def export_a2l(db_name: str, output: TextIOWrapper | str | typing.Any = sys.stdout, encoding: str = "latin1") -> None:
     """
     Parameters
     ----------
@@ -390,5 +383,5 @@ class DB:
         return open_create(file_name, local, encoding, loglevel, include_dirs=include_dirs)
 
     @staticmethod
-    def export_a2l(db_name: str, output: TextIOWrapper | str | typing.Any = sys.stdout, encoding: str = "latin1"):  # noqa: UP007
+    def export_a2l(db_name: str, output: TextIOWrapper | str | typing.Any = sys.stdout, encoding: str = "latin1"):
         export_a2l(db_name, output, encoding)

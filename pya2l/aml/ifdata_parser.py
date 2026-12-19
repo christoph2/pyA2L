@@ -12,11 +12,11 @@ import bisect
 from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Any
+from typing import Any, cast
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.a2lparser_ext import AmlType, unmarshal
-from pya2l.aml.ifdata_lexer import IfDataLexer
+from pya2l.aml.ifdata_lexer import IfDataLexer, IfDataToken
 from pya2l.logger import Logger
 
 
@@ -41,14 +41,6 @@ class IfDataTokenType(IntEnum314):
     BEGIN = 7
     END = 8
     WS = 9
-
-
-@dataclass
-class IfDataToken:
-    """Represents a token in the IF_DATA section."""
-
-    type: IfDataTokenType
-    value: Any
 
 
 class AMLPredefinedTypeEnum(IntEnum314):
@@ -167,19 +159,13 @@ class Block:
 class NullObject:
     """Represents a null object in AML."""
 
-    pass
-
 
 class EOFReached(Exception):
     """Signals end of token stream."""
 
-    pass
-
 
 class ParsingError(Exception):
     """Signals an error during parsing."""
-
-    pass
 
 
 @dataclass(frozen=True)
@@ -281,7 +267,7 @@ class IfDataParser:
         self._initialized = False
         self.syntax_stack: list[Any] = []
         self.ref_dict: dict[Any, Any] | None = None
-        self.tokens = []
+        self.tokens: list[IfDataToken] = []
         self.token_idx = 0
         self.level = 0
         self.num_tokens = 0
@@ -304,7 +290,7 @@ class IfDataParser:
             return
         try:
             aml_root = unmarshal(aml_section.parsed)
-        except (RuntimeError, Exception) as e:
+        except Exception as e:  # noqa: BLE001 - any unpickling/unmarshal failure disables IF_DATA parsing
             self.logger.error(f"Failed to unmarshal AML section: {e}")
             return
         root = self.traverse(aml_root)
@@ -313,7 +299,7 @@ class IfDataParser:
                 self.syntax_stack = [toplevel_ifdata(root)]
                 self.ref_dict = create_ref_dict(root)
             except (ValueError, TypeError) as e:
-                self.logger.error(f"Failed to initialize parser: {str(e)}")
+                self.logger.error(f"Failed to initialize parser: {e!s}")
                 root = None
         self._root = root
 
@@ -385,7 +371,7 @@ class IfDataParser:
 
     @property
     def aml_available(self) -> bool:
-        return not self.root == Root()
+        return bool(self.root != Root())
 
     def _line_col(self, position: int) -> tuple[int, int]:
         newlines = self._newlines
@@ -446,7 +432,7 @@ class IfDataParser:
             self.consume()
             self._block_names.append(tk_value)
             try:
-                result = self.enter(self.syntax_tos.type)
+                result: dict = self.enter(self.syntax_tos.type)
                 self.leave()
                 self._close_block(tk_value)
                 return result
@@ -504,7 +490,7 @@ class IfDataParser:
         Returns:
             A dictionary representing the parsed tagged struct
         """
-        result = defaultdict(list)
+        result: dict[Any, list[Any]] = defaultdict(list)
 
         while True:
             # Check for end of struct
@@ -595,7 +581,7 @@ class IfDataParser:
                 raise ParsingError(f"Invalid token {token_type_name} for tagged struct. Expected IDENT.")
 
         # Process the results
-        return_value = {}
+        return_value: dict[Any, Any] = {}
         for k, v in result.items():
             if isinstance(self.syntax_tos.members, dict):
                 member = self.syntax_tos.members.get(k)
@@ -785,9 +771,9 @@ class IfDataParser:
 
         # Validate the enumeration value
         if tk.value not in self.syntax_tos.values:
-            self.logger.warn(f"Enumeration value {tk.value!r} not found in {self.syntax_tos.name}")
+            self.logger.warning(f"Enumeration value {tk.value!r} not found in {self.syntax_tos.name}")
 
-        return tk.value
+        return cast(str, tk.value)
 
     def member(self) -> Any:
         """
@@ -840,12 +826,15 @@ class IfDataParser:
         """
         # Resolve references
         if isinstance(klass, Referrer):
+            if self.ref_dict is None:
+                raise TypeError("Reference dictionary is not initialized")
             klass = self.ref_dict[klass.category][klass.identifier]
 
         self.syntax_stack.append(klass)
         self.level += 1
 
         try:
+            result: Any
             # Dispatch based on node type
             if isinstance(klass, Block):
                 result = self.block()
@@ -960,7 +949,7 @@ class IfDataParser:
         Returns:
             The internal representation of the node
         """
-        result = None
+        result: Any = None
 
         try:
             if node.aml_type == AmlType.ROOT:
@@ -1060,9 +1049,9 @@ class IfDataParser:
                 result = None
 
             else:
-                self.logger.warn(f"Unhandled AML type: {node.aml_type}")
+                self.logger.warning(f"Unhandled AML type: {node.aml_type}")
 
-        except Exception as e:
-            self.logger.error(f"Error traversing node of type {getattr(node, 'aml_type', 'unknown')}: {str(e)}")
+        except Exception as e:  # noqa: BLE001 - traversal errors are logged and return partial result
+            self.logger.error(f"Error traversing node of type {getattr(node, 'aml_type', 'unknown')}: {e!s}")
 
         return result

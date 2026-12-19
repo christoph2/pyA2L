@@ -223,7 +223,7 @@ def main():
         except OSError as exc:
             _console.print(Panel(str(exc), title="[bold red]Import failed[/bold red]", border_style="red"))
             sys.exit(1)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - CLI top-level error handler prints a traceback
             _console.print(
                 Panel(
                     f"[red]{exc}[/red]\n\n[dim]{traceback.format_exc()}[/dim]",

@@ -15,12 +15,12 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import selectinload
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.model import A2LDatabase
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ def safe_get(obj: Any, attr: str) -> Any:
     """Safe getattr that returns None on errors."""
     try:
         return getattr(obj, attr)
-    except Exception:
+    except Exception:  # noqa: BLE001 - safe_get intentionally swallows all lookup errors
         return None
 
 
@@ -1193,7 +1193,7 @@ def _camel_to_snake(name: str) -> str:
 
 
 def _iter_columns(obj: Any) -> list[str]:
-    return [c.name for c in getattr(obj, "__table__").columns if not c.name.endswith("_rid") and c.name != "rid"]
+    return [c.name for c in obj.__table__.columns if not c.name.endswith("_rid") and c.name != "rid"]
 
 
 def write_record_layout_entries(out, keyword: str, entries: Any | list[Any]) -> None:
@@ -1253,11 +1253,11 @@ def write_transformers(out, transformers: list[Any] | None) -> None:
         out.write("    /end TRANSFORMER\n\n")
 
 
-def _prepare_output(out_target: Path | TextIO) -> tuple[TextIO, bool]:
-    if hasattr(out_target, "write"):
-        return out_target, False
-    out_path = Path(out_target)
-    return out_path.open("w", encoding="utf-8", newline="\n"), True
+def _prepare_output(out_target: Path | str | TextIO) -> tuple[TextIO, bool]:
+    if isinstance(out_target, (str, Path)):
+        out_path = Path(out_target)
+        return cast(TextIO, out_path.open("w", encoding="utf-8", newline="\n")), True
+    return out_target, False
 
 
 def export_db(db: A2LDatabase, out_path: Path | TextIO, module_name: str | None = None) -> None:

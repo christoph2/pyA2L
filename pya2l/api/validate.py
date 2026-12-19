@@ -29,7 +29,7 @@ import enum
 from collections import Counter, namedtuple
 from logging import getLogger
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.api.inspect import ModCommon, ModPar
 
 # *** Validator generated no diagnostic messages ***
@@ -95,7 +95,6 @@ _CM_NEEDS_FORMULA = frozenset({"FORM"})
 
 
 def names(objs):
-    """ """
     return [o.name for o in objs]
 
 

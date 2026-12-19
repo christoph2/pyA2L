@@ -10,7 +10,7 @@ import warnings
 import sqlalchemy
 from sqlalchemy.orm import sessionmaker
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.model import (
     _MIGRATIONS,
     CURRENT_SCHEMA_VERSION,
@@ -27,10 +27,10 @@ from pya2l.model import (
 def _make_db_at_version(path, version: int) -> None:
     """Create a minimal .a2ldb file at the given schema version."""
     engine = sqlalchemy.create_engine(f"sqlite:///{path}")
-    model.Base.metadata.create_all(engine)
+    getattr(model.Base, "metadata").create_all(engine)  # noqa: B009 - metadata is injected by @as_declarative
     Session = sessionmaker(bind=engine)
     session = Session()
-    session.add(MetaData(schema_version=version))
+    session.add(MetaData(schema_version=version))  # type: ignore[call-arg]
     session.commit()
     session.close()
     engine.dispose()

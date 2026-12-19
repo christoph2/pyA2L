@@ -386,7 +386,7 @@ def parser():
         try:
             if not db._closed:
                 db.close()
-        except Exception:  # nosec B110
+        except Exception:  # noqa: BLE001, S110  # nosec B110
             pass
     gc.collect()
 

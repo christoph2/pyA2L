@@ -32,6 +32,7 @@ import pathlib
 import threading
 from enum import IntEnum
 from io import BytesIO as StringIO
+from typing import ClassVar, cast
 from unicodedata import normalize
 
 # from chardet.universaldetector import UniversalDetector
@@ -97,7 +98,7 @@ class NotAvailable(SingletonBase):
 class StructureWithEnums(ctypes.Structure):
     """Add missing enum feature to ctypes Structures."""
 
-    _map = {}
+    _map: ClassVar[dict[str, type[IntEnum]]] = {}
 
     def __getattribute__(self, name):
         _map = ctypes.Structure.__getattribute__(self, "_map")
@@ -146,11 +147,10 @@ class Tristate:
         return str(self.value)
 
     def __repr__(self):
-        return "Tristate(%s)" % self.value
+        return f"Tristate({self.value})"
 
 
 class Bunch(dict):
-    """"""
 
     def __init__(self, *args, **kwds):
         super().__init__(*args, **kwds)
@@ -204,7 +204,7 @@ def ffs(v: int) -> int:
     return (v & (-v)).bit_length() - 1
 
 
-def detect_encoding(file_name: str = None, text: str = None) -> str:
+def detect_encoding(file_name: str | pathlib.Path | None = None, text: str | bytes | None = None) -> str:
     """Detect encoding of a text file.
 
     Parameters
@@ -220,7 +220,7 @@ def detect_encoding(file_name: str = None, text: str = None) -> str:
         raise ValueError("Please specify either `file_name` or `text`.")
     if file_name and text:
         raise ValueError("`file_name` and `text` are mutual exclusive.")
-    if isinstance(file_name, pathlib.WindowsPath):
+    if isinstance(file_name, pathlib.Path):
         file_name = str(file_name)
     _logger.info("Detecting encoding...")
     if file_name:
@@ -229,12 +229,16 @@ def detect_encoding(file_name: str = None, text: str = None) -> str:
         max_bytes = getattr(chardet, "DEFAULT_MAX_BYTES", 200000)
         with open(file_name, "rb") as inf:
             text = inf.read(max_bytes)
+    if isinstance(text, str):
+        text = text.encode("utf-8")
+    elif text is None:
+        raise ValueError("Please specify either `file_name` or `text`.")
     encoding = chardet.detect(text, should_rename_legacy=True).get("encoding")
     _logger.info("Detected encoding %r", encoding)
-    return encoding
+    return cast(str, encoding)
 
 
-def enum_from_str(enum_class: IntEnum, enumerator: str) -> IntEnum:
+def enum_from_str(enum_class: type[IntEnum], enumerator: str | None) -> IntEnum | None:
     """Create an `IntEnum` instance from an enumerator `str`.
 
     Parameters

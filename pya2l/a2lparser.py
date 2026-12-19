@@ -28,7 +28,6 @@ IFD_HEADER = re.compile(r"/begin\s+IF_DATA\s+(\w+)", re.DOTALL | re.MULTILINE)
 
 
 class ProgressCallback:
-    """ """
 
     def __init__(self) -> None:
         self.total = 0
@@ -265,19 +264,21 @@ KW_MAP = {
 
 
 def assoc_name(param) -> str:
-    return param.keyword_name.lower()
+    return typing.cast(str, param.keyword_name.lower())
 
 
 def lower_first(text: str) -> str:
     return f"{text[0].lower()}{text[1:]}"
 
 
-def make_zipper(kw) -> typing.Callable[[typing.Container[typing.Any]], dict[str, typing.Any]]:  # noqa: UP006
+def make_zipper(kw) -> typing.Callable[..., dict[str, typing.Any]]:
     if hasattr(kw, "__required_parameters__"):
         table_name = kw.__tablename__.upper()
         if table_name == "IFDATA":
             table_name = "IF_DATA"  # Needs to be fixed elsewhere.
         klass = classes.KEYWORD_MAP.get(table_name)
+        if klass is None:
+            raise KeyError(f"Unknown keyword table {table_name!r}")
         has_multiple = [a for a in klass.attrs if len(a) > 2 and a[2] is classes.MULTIPLE]
         if has_multiple:
             if len(klass.attrs) == 1:
@@ -298,7 +299,7 @@ def make_zipper(kw) -> typing.Callable[[typing.Container[typing.Any]], dict[str,
 
                 def zipper(values, mult_values: list[typing.Any]):
                     # Scalars, the final value is a list.
-                    result = dict(zip([p.name for p in kw.__required_parameters__[:-1]], values))  # noqa: B905
+                    result = dict(zip([p.name for p in kw.__required_parameters__[:-1]], values))
                     result[MULT_COLUMN[table_name]] = mult_values
                     return result
 
@@ -306,7 +307,7 @@ def make_zipper(kw) -> typing.Callable[[typing.Container[typing.Any]], dict[str,
 
             def zipper(values, mult_values: list[typing.Any]):
                 # Standard case -- all scalar values.
-                return dict(zip([p.name for p in kw.__required_parameters__], values))  # noqa: B905
+                return dict(zip([p.name for p in kw.__required_parameters__], values))
 
     else:
 
@@ -317,8 +318,8 @@ def make_zipper(kw) -> typing.Callable[[typing.Container[typing.Any]], dict[str,
     return zipper
 
 
-ZIPPER_MAP = {}
-ASSOC_MAP = defaultdict(dict)
+ZIPPER_MAP: dict[str, typing.Callable[..., dict[str, typing.Any]]] = {}
+ASSOC_MAP: defaultdict[str, dict[str, tuple[str, bool]]] = defaultdict(dict)
 
 for k, v in KW_MAP.items():
     ZIPPER_MAP[k] = make_zipper(v)
@@ -340,7 +341,7 @@ class FakeRoot:
 def update_tuple_table(tuple_table, rows: list, columns: list) -> list:
     result = []
     for row in rows:
-        result.append(tuple_table(**dict(zip(columns, row))))  # noqa: B905
+        result.append(tuple_table(**dict(zip(columns, row))))
     return result
 
 
@@ -440,7 +441,7 @@ class A2LParser:
             if remove_existing or force_overwrite:
                 try:
                     unlink(str(db_fn))
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 - best-effort removal of stale .a2ldb
                     pass  # nosec
             elif db_fn.exists():
                 raise OSError(f"file {db_fn!r} already exists.")
@@ -462,8 +463,8 @@ class A2LParser:
             self.logger.error(traceback.format_exc())
             try:
                 unlink(str(db_fn))
-            except Exception:  # nosec B110 — best-effort cleanup of incomplete .a2ldb on error
-                pass
+            except Exception:  # noqa: BLE001, S110 - best-effort cleanup of incomplete .a2ldb on error
+                pass  # nosec
             raise
         aml_section = model.AMLSection()
         if aml_data:
@@ -508,7 +509,7 @@ class A2LParser:
     def traverse(self, tree: typing.Any, parent: typing.Any, attr: str | None, multiple: bool, level: int = 0) -> None:
         self.counter += 1
         inst = None
-        mult: list = []
+        mult: typing.Any = []
         name = tree.get_name()
 
         if not self.silent and self.counter % self.advance == 0:
@@ -549,11 +550,13 @@ class A2LParser:
                     if parent.if_data is None:
                         parent.if_data = []
                     for section in if_data:
-                        ifd_section = model.IfData(raw=section)
+                        ifd_section = model.IfData(raw=section)  # type: ignore[call-arg]
                         parent.if_data.append(ifd_section)
                 # db.session.add(inst)
             else:
                 inst = True
+            if attr is None:
+                raise RuntimeError(f"Missing association attribute for {name!r}.")
             if multiple:
                 if getattr(parent, attr) is None:
                     setattr(parent, attr, [inst])

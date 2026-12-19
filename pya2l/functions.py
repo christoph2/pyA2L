@@ -26,11 +26,13 @@ __copyright__ = """
 """
 
 import bisect
+import itertools
 import logging
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from operator import itemgetter
+from typing import ClassVar
 
 import numpy as np
 
@@ -42,7 +44,7 @@ _logger = logging.getLogger(__name__)
 class Config:
     """Configuration for the functions module."""
 
-    _CONFIG: dict[str, str | int | None] = {
+    _CONFIG: ClassVar[dict[str, str | int | None]] = {
         "lookup_table_default": None,
     }
 
@@ -98,12 +100,10 @@ class CoeffsLinear:
 
 
 def fix_axis_par(offset: int, shift: int, num_apo: int) -> np.ndarray:
-    """"""  # noqa: DAR101, DAR201
     return np.array([offset + (i * (2**shift)) for i in range(num_apo)], dtype="float64")
 
 
 def fix_axis_par_dist(offset: int, distance: int, num_apo: int) -> np.ndarray:
-    """"""  # noqa: DAR101, DAR201
     return np.array([offset + (i * distance) for i in range(num_apo)], dtype="float64")
 
 
@@ -132,7 +132,7 @@ class Interpolate1D:
         _require_compute("Interpolate1D")
         xs, ys = zip(*pairs)
 
-        if any(x1 - x0 <= 0 for x0, x1 in zip(xs, xs[1:])):
+        if any(x1 - x0 <= 0 for x0, x1 in itertools.pairwise(xs)):
             raise ValueError("'xs' must be in strictly increasing order.")
         self.min_x = min(xs)
         self.max_x = max(xs)
@@ -346,14 +346,12 @@ class Linear:
         self.b = b
 
     def int_to_physical(self, i):
-        """"""  # noqa: DAR101, DAR201
         return self.a * i + self.b
 
     def _eval_pti(self, p):
         return (p - self.b) / self.a
 
     def physical_to_int(self, p):
-        """"""  # noqa: DAR101, DAR201
         if hasattr(p, "__iter__"):
             if not isinstance(p, (list, tuple, np.ndarray)):
                 p = list(p)
@@ -394,14 +392,12 @@ class LookupTable:
         return self.mapping.get(value, self.default)
 
     def int_to_physical(self, value):
-        """"""  # noqa: DAR101, DAR201
         if hasattr(value, "__iter__"):
             return np.array([self.mapping.get(v, self.default) for v in value])
         else:
             return self.mapping.get(value, self.default)
 
     def physical_to_int(self, p):
-        """"""  # noqa: DAR101, DAR201
         if hasattr(p, "__iter__") and not isinstance(p, str):
             return [self.mapping_inv.get(r, None) for r in p]
         else:
@@ -416,14 +412,12 @@ class InterpolatedTable:
         self.default = default
 
     def int_to_physical(self, i):
-        """"""  # noqa: DAR101, DAR201
         try:
             return self.interp(i)
         except ValueError:
             return self.default
 
     def physical_to_int(self, p):
-        """"""  # noqa: DAR101, DAR201, DAR401
         raise NotImplementedError()
 
     def __str__(self) -> str:
@@ -474,7 +468,6 @@ class LookupTableWithRanges:
             self.in_range = lambda x, left, right: left <= x <= right
 
     def _lookup(self, x):
-        """"""  # noqa: DAR101, DAR201
         if not (self.minimum <= x <= self.maximum):
             return self.default
         pos = bisect.bisect_right(self.min_values, x) - 1
@@ -487,14 +480,12 @@ class LookupTableWithRanges:
             return self.default
 
     def int_to_physical(self, i):
-        """"""  # noqa: DAR101, DAR201
         if hasattr(i, "__iter__"):
             return np.array([self._lookup(r) for r in i])
         else:
             return self._lookup(i)
 
     def physical_to_int(self, p):
-        """"""  # noqa: DAR101, DAR201
         if hasattr(p, "__iter__") and not isinstance(p, str):
             return [self.dict_inv.get(r, None) for r in p]
         else:
@@ -574,7 +565,7 @@ class Formula(FormulaBase):
     system_constants: list of 2-tuples (name, value)
     """
 
-    MATH_FUNCS: dict = {}
+    MATH_FUNCS: ClassVar[dict] = {}
 
     def __init__(self, formula, inverse_formula=None, system_constants=None, legacy=False):
         _require_compute("Formula")
@@ -621,7 +612,6 @@ class Formula(FormulaBase):
         return result.strip()
 
     def int_to_physical(self, *args):
-        """"""  # noqa: DAR101, DAR201
         try:
             res = _numexpr.evaluate(self.formula, local_dict=self._build_namespace(*args))
             if isinstance(res, np.ndarray):
@@ -630,12 +620,11 @@ class Formula(FormulaBase):
                 return res.item()
             except AttributeError:
                 return res
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - formula errors are logged and return empty array
             _logger.warning("Error evaluating formula %r: %r", self.formula, e)
             return np.array([])
 
     def physical_to_int(self, *args):
-        """"""  # noqa: DAR101, DAR201, DAR401
         if self.inverse_formula is None:
             raise NotImplementedError("Formula: physical_to_int() requires inverse_formula.")
         try:
@@ -646,6 +635,6 @@ class Formula(FormulaBase):
                 return res.item()
             except AttributeError:
                 return res
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - formula errors are logged and return empty array
             _logger.warning("Error evaluating inverse formula %r: %r", self.inverse_formula, e)
             return np.array([])

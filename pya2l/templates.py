@@ -67,7 +67,7 @@ def doTemplate(
             filename=tmpl, output_encoding=encoding, format_exceptions=formatExceptions
         )  # nosec B702 — Mako generates ASAP2/A2L plain-text protocol files, not HTML; XSS is not applicable
         tobj.render_context(ctx)
-    except Exception:
+    except Exception:  # noqa: BLE001 - template errors are rendered, not propagated
         print(exceptions.text_error_template().render())
         return None
     # return strings.reformat(buf.getvalue(), leftMargin, rightMargin)
@@ -91,7 +91,7 @@ def doTemplateFromText(
             text=tmpl, output_encoding=encoding, format_exceptions=formatExceptions
         )  # nosec B702 — generates A2L plain-text, not HTML
         tobj.render_context(ctx)
-    except Exception:
+    except Exception:  # noqa: BLE001 - template errors are rendered, not propagated
         print(exceptions.text_error_template().render())
         return None
     return indentText(buf.getvalue(), leftMargin)  # , rightMargin)

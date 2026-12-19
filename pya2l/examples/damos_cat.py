@@ -13,7 +13,7 @@ class DB:
     def __init__(self, fname: str):
         try:
             os.unlink(fname)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - example script prints and continues
             print(f"{e}")
         self.conn = sqlite3.connect(fname)
         self.cur = self.conn.cursor()
@@ -74,7 +74,7 @@ def recurse(pth):
             recurse(phile)
             try:
                 print(phile)
-            except:
+            except:  # noqa: S110 - example script ignores print failures
                 pass
         else:
             try:
@@ -87,7 +87,7 @@ def recurse(pth):
                 ext = phile.suffix
                 db.add(str(phile), ext, cat_id)
                 sys.exit()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - example script prints and continues
                 print(f"{e}")
 
 

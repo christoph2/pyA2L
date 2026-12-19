@@ -35,22 +35,27 @@ __copyright__ = """
 import json
 from typing import Any, TypeVar, cast
 
-import pya2l.model as model
-from pya2l import exceptions
+from pya2l import exceptions, model
 
 _T = TypeVar("_T")
 
 __all__ = [
-    # Mixin traits (useful for type-checking and subclassing)
-    "HasAnnotation",
+    "AxisPtsCreator",
+    "BlobCreator",
+    "CharacteristicCreator",
+    "CompuMethodCreator",
+    "Creator",
+    "FunctionCreator",
+    "GroupCreator",
     "HasAddressType",
+    "HasAnnotation",
     "HasBitMask",
     "HasBitOperation",
     "HasByteOrder",
     "HasCalibrationAccess",
-    "HasDisplayIdentifier",
     "HasDeposit",
     "HasDiscrete",
+    "HasDisplayIdentifier",
     "HasEcuAddressExtension",
     "HasEncoding",
     "HasErrorMask",
@@ -70,19 +75,10 @@ __all__ = [
     "HasRefMemorySegment",
     "HasStepSize",
     "HasSymbolLink",
-    # Base creator
-    "Creator",
-    # Concrete creators
-    "AxisPtsCreator",
-    "BlobCreator",
-    "CharacteristicCreator",
-    "CompuMethodCreator",
-    "MeasurementCreator",
-    "ProjectCreator",
-    "ModuleCreator",
     "InstanceCreator",
-    "FunctionCreator",
-    "GroupCreator",
+    "MeasurementCreator",
+    "ModuleCreator",
+    "ProjectCreator",
     "RecordLayoutCreator",
 ]
 
