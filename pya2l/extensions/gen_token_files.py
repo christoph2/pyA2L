@@ -413,8 +413,7 @@ with open("token_type.hpp", "w") as of:
     of.write("enum class TokenType: uint16_t {\n")
     for idx in range(275):
         of.write(f"\tT__{idx}={idx + 1},\n")
-    for n, v in TPs:
-        of.write(f"\t{n}={v},\n")
+    of.writelines(f"\t{n}={v},\n" for n, v in TPs)
     of.write("};\n")
     of.write(FOOTER)
 
@@ -432,7 +431,7 @@ with open("a2ltoken.hpp", "w") as of:
             item = "DOT"
         elif item == "[":
             item = "BRO"
-        elif item == "]":  #
+        elif item == "]":
             item = "BRC"
 
         # if not item.startswith('"'):

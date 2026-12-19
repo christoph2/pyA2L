@@ -111,8 +111,11 @@ inline std::string test_escape_string(std::string &line) {
 }
 
 inline auto to_string = [](auto &&r) -> std::string {
-    const auto data = &*r.begin();
     const auto size = static_cast<std::size_t>(std::ranges::distance(r));
+    if (size == 0) {
+        return {};
+    }
+    const auto data = &*r.begin();
 
     return std::string{ data, size };
 };
@@ -160,28 +163,29 @@ inline std::optional<std::string> get_env_var(const std::string &var) {
     #endif
 
 inline std::vector<std::string> split_path(std::optional<std::string> pth) {
-    using std::operator""sv;
     #if defined(_WIN32)
-    constexpr auto DELIM{ ";"sv };
+    constexpr char DELIM{ ';' };
     #else
-    constexpr auto DELIM{ ":"sv };
+    constexpr char DELIM{ ':' };
     #endif
 
     if (!pth) {
         return {};
     }
 
-    std::vector<std::string> result{};
+    const std::string&             str    = *pth;
+    std::vector<std::string>       result{};
+    std::string::size_type         start  = 0;
 
-    std::size_t pos = 0;
-    std::string token;
-    std::string str{ *pth };
-    while ((pos = str.find(DELIM)) != std::string::npos) {
-        token = str.substr(0, pos);
-        result.emplace_back(token);
-        str.erase(0, pos + DELIM.length());
+    while (true) {
+        const auto pos = str.find(DELIM, start);
+        if (pos == std::string::npos) {
+            result.emplace_back(str.substr(start));
+            break;
+        }
+        result.emplace_back(str.substr(start, pos - start));
+        start = pos + 1;
     }
-    result.emplace_back(str);
     return result;
 }
 

@@ -215,14 +215,14 @@ class A2LParser {
             }
 
             if (kw_tos().contains(token->getType())) {
-                const auto ttype = kw_tos().get(token->type());
+                const auto& ttype = kw_tos().get(token->type());
                 kw_push(ttype);
                 auto& vref = value_tos().add_keyword(ValueContainer(ttype.m_class_name));
                 m_value_stack.push(&vref);
             } else {
 
                 // TODO: Addressmapper
-                auto kwt = kw_tos();
+                const auto& kwt = kw_tos();
                 m_logger->error("Invalid token : {}", token->toString());
                 if ((token->getText() == "IF_DATA") && (kwt.m_name == "ROOT")) {
                     m_logger->error("No top-level PROJECT element. This is probably an include file?");
@@ -237,7 +237,6 @@ class A2LParser {
             }
             m_reader->consume();
             m_keyword_counter++;
-            auto kw = ValueContainer(kw_tos().m_name);
             auto [p, m] = do_parameters();
             value_tos().set_parameters(std::move(p));
             value_tos().set_multiple_values(std::move(m));
@@ -314,7 +313,7 @@ class A2LParser {
 						m_logger->warn("{} is missing one or more required parameters: ", kw_tos().m_name);
 
                         for (std::size_t idx = param_count; idx < std::size(kw_tos().m_parameters); ++idx) {
-                            auto p = kw_tos().m_parameters[idx];
+                            const auto& p = kw_tos().m_parameters[idx];
                             m_logger->warn("\t{}", p.get_name());
                             switch (p.get_type()) {
                                 case PredefinedType::Int:
@@ -354,13 +353,13 @@ class A2LParser {
                                 break;
                             }
                             m_tables.push_back({ value_tos().get_name(), std::get<std::string>(parameter_list[0]),
-                                                 tuple_parser.get_table() });
+                                                 tuple_parser.take_table() });
                             m_reader->consume();
                             break;
                         }
                         auto next_token = m_reader->LT(2);
                         if (static_cast<A2LTokenType>(next_token->getType()) == A2LTokenType::END) {
-                            m_tables.push_back({ value_tos().get_name(), "", tuple_parser.get_table() });
+                            m_tables.push_back({ value_tos().get_name(), "", tuple_parser.take_table() });
                             tuple_parser.finished();
                             m_reader->consume();
                             break;
@@ -406,18 +405,13 @@ class A2LParser {
         return { parameter_list, m_multiple_values };
     }
 
-    Keyword& kw_tos(std::size_t pos = 0) {
-        const auto offset = std::size(m_kw_stack) - pos - 1;
-        return m_kw_stack[offset];
-    }
-
     const Keyword& kw_tos(std::size_t pos = 0) const {
         const auto offset = std::size(m_kw_stack) - pos - 1;
-        return m_kw_stack[offset];
+        return *m_kw_stack[offset];
     }
 
     void kw_push(const Keyword& kw) {
-        m_kw_stack.push_back(kw);
+        m_kw_stack.push_back(&kw);
     }
 
     void kw_pop() {
@@ -461,7 +455,7 @@ class A2LParser {
     std::string                          m_encoding;
     std::unique_ptr<TokenReader>         m_reader;
     std::size_t                          m_keyword_counter;
-    std::vector<Keyword>                 m_kw_stack;
+    std::vector<const Keyword*>          m_kw_stack;
     std::stack<ValueContainer*>          m_value_stack;
     Keyword&                             m_table;
     ValueContainer                       m_root;

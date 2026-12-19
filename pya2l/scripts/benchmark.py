@@ -19,7 +19,6 @@ from pya2l import import_a2l
 from pya2l.api.validate import Validator
 from pya2l.imex import export_a2l_db, export_json_dict, open_a2l_database
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATASETS: list[Path] = [
     PROJECT_ROOT / "examples" / "example-a2l-file.a2l",
@@ -60,12 +59,12 @@ def run_iteration(dataset: Path, module: str | None, loglevel: str) -> Iteration
             session.close()
             try:
                 bind = session.bind
-            except Exception:  # nosec B110 — best-effort cleanup; session.bind may not exist
+            except Exception:  # noqa: BLE001 - best-effort cleanup; session.bind may not exist
                 bind = None
             if bind is not None:
                 try:
                     bind.dispose()
-                except Exception:  # nosec B110 — best-effort dispose; ignore if already closed
+                except Exception:  # noqa: BLE001, S110  # nosec B110 - best-effort dispose; ignore if already closed
                     pass
 
             db_path = Path(tempdir) / dataset.with_suffix(".a2ldb").name
@@ -83,7 +82,7 @@ def run_iteration(dataset: Path, module: str | None, loglevel: str) -> Iteration
                     t3 = time.perf_counter()
                     Validator(db.session)()
                     validate_seconds = time.perf_counter() - t3
-                except Exception:
+                except Exception:  # noqa: BLE001 - validation failures are reported as no timing
                     validate_seconds = None
 
                 t4 = time.perf_counter()
@@ -124,7 +123,7 @@ def run_benchmark(
                     os.chdir(tempdir)
                     try:
 
-                        def profiled(name: str, func):
+                        def profiled(name: str, func, out_dir: Path = out_dir):
                             pr = cProfile.Profile()
                             existing_profiler = sys.getprofile()
                             if existing_profiler is not None:
@@ -161,17 +160,17 @@ def run_benchmark(
 
                         imp_res, imp_dur = profiled(
                             "import",
-                            lambda: import_a2l(str(ds), loglevel=loglevel, progress_bar=False, local=True),
+                            lambda ds=ds: import_a2l(str(ds), loglevel=loglevel, progress_bar=False, local=True),
                         )
                         imp_res.close()
                         try:
                             bind = imp_res.bind
-                        except Exception:  # nosec B110 — best-effort cleanup
+                        except Exception:  # noqa: BLE001 - best-effort cleanup
                             bind = None
                         if bind is not None:
                             try:
                                 bind.dispose()
-                            except Exception:  # nosec B110 — best-effort dispose
+                            except Exception:  # noqa: BLE001, S110  # nosec B110 - best-effort dispose
                                 pass
 
                         db_path = Path(tempdir) / ds.with_suffix(".a2ldb").name
@@ -179,16 +178,16 @@ def run_benchmark(
                         try:
                             _, exp_a2l_dur = profiled(
                                 "export_a2l",
-                                lambda: export_a2l_db(db, out_dir / "out.a2l", module),
+                                lambda db=db, out_dir=out_dir, module=module: export_a2l_db(db, out_dir / "out.a2l", module),
                             )
                             _, json_to_dict_dur = profiled(
                                 "export_json_dict",
-                                lambda: export_json_dict(db, module),
+                                lambda db=db, module=module: export_json_dict(db, module),
                             )
                             validate_dur: float | None
                             try:
-                                _, validate_dur = profiled("validate", lambda: Validator(db.session)())
-                            except Exception:
+                                _, validate_dur = profiled("validate", lambda db=db: Validator(db.session)())
+                            except Exception:  # noqa: BLE001 - validation failures are reported as no timing
                                 validate_dur = None
                             json_serialize_dur = 0.0
                         finally:

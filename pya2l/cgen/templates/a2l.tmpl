@@ -159,6 +159,11 @@ ${aml_section.text}
                     STEP_SIZE
                         ${step_size.stepSize}  /* stepSize */
                     %endif
+                    <% model_link = entry3.model_link %>
+                            %if model_link:
+                    MODEL_LINK
+                        "${model_link.link}"  /* modelLink */
+                    %endif
                     <% symbol_link = entry3.symbol_link %>
                             %if symbol_link:
                     SYMBOL_LINK
@@ -423,6 +428,11 @@ ${aml_section.text}
                             %if step_size:
                     STEP_SIZE
                         ${step_size.stepSize}  /* stepSize */
+                    %endif
+                    <% model_link = entry3.model_link %>
+                            %if model_link:
+                    MODEL_LINK
+                        "${model_link.link}"  /* modelLink */
                     %endif
                     <% symbol_link = entry3.symbol_link %>
                             %if symbol_link:
@@ -731,20 +741,8 @@ ${aml_section.text}
                 /begin INSTANCE
                     ${entry3.name}  /* name */
                     "${entry3.longIdentifier}"  /* longIdentifier */
-                    ${entry3.typeName}  /* typeName */
+                    ${entry3.typedefName}  /* typeName */
                     ${entry3.address}  /* address */
-                    <% comparison_quantity = entry3.comparison_quantity %>
-                            %if comparison_quantity:
-                    COMPARISON_QUANTITY
-                        ${comparison_quantity.name}  /* name */
-                    %endif
-                    <% dependent_characteristic = entry3.dependent_characteristic %>
-                            %if dependent_characteristic:
-                    /begin DEPENDENT_CHARACTERISTIC
-                        "${dependent_characteristic.formula}"  /* formula */
-                        ${" ".join([str(x) for x in dependent_characteristic.characteristic_id ])}
-                    /end DEPENDENT_CHARACTERISTIC
-                    %endif
                     <% display_identifier = entry3.display_identifier %>
                             %if display_identifier:
                     DISPLAY_IDENTIFIER
@@ -761,15 +759,15 @@ ${aml_section.text}
                     ${entry4.raw}
                     %endfor
                     %endif
-                    <% number = entry3.number %>
-                            %if number:
-                    NUMBER
-                        ${number.number}  /* number */
-                    %endif
                     <% matrix_dim = entry3.matrix_dim %>
                             %if matrix_dim:
                     MATRIX_DIM
                         ${" ".join(["{1:}{0:}{1:}".format(str(x), "") for x in matrix_dim.numbers ])}
+                    %endif
+                    <% model_link = entry3.model_link %>
+                            %if model_link:
+                    MODEL_LINK
+                        "${model_link.link}"  /* modelLink */
                     %endif
                     <% symbol_link = entry3.symbol_link %>
                             %if symbol_link:
@@ -925,6 +923,11 @@ ${aml_section.text}
                     SYMBOL_LINK
                         "${symbol_link.symbolName}"  /* symbolName */
                         ${symbol_link.offset}  /* offset */
+                    %endif
+                    <% model_link = entry3.model_link %>
+                            %if model_link:
+                    MODEL_LINK
+                        "${model_link.link}"  /* modelLink */
                     %endif
                     <% virtual = entry3.virtual %>
                             %if virtual:
@@ -1548,29 +1551,6 @@ ${aml_section.text}
                     ${entry3.conversion}  /* conversion */
                     ${entry3.lowerLimit}  /* lowerLimit */
                     ${entry3.upperLimit}  /* upperLimit */
-                    <% annotation = entry3.annotation %>
-                            %if annotation:
-                    %for entry4 in annotation:
-                        /begin ANNOTATION
-                            <% annotation_label = entry4.annotation_label %>
-                                      %if annotation_label:
-                              ANNOTATION_LABEL
-                                  "${annotation_label.label}"  /* label */
-                              %endif
-                            <% annotation_origin = entry4.annotation_origin %>
-                                      %if annotation_origin:
-                              ANNOTATION_ORIGIN
-                                  "${annotation_origin.origin}"  /* origin */
-                              %endif
-                            <% annotation_text = entry4.annotation_text %>
-                                      %if annotation_text:
-                              /begin ANNOTATION_TEXT
-                                  ${" ".join(["{1:}{0:}{1:}".format(str(x),  '"' ) for x in annotation_text.text ])}
-                              /end ANNOTATION_TEXT
-                              %endif
-                        /end ANNOTATION
-                    %endfor
-                    %endif
                     <% axis_descr = entry3.axis_descr %>
                             %if axis_descr:
                     %for entry4 in axis_descr:
@@ -1692,14 +1672,14 @@ ${aml_section.text}
                     BYTE_ORDER
                         ${byte_order.byteOrder}  /* byteOrder */
                     %endif
-                    <% calibration_access = entry3.calibration_access %>
-                            %if calibration_access:
-                    CALIBRATION_ACCESS
-                        ${calibration_access.type}  /* type */
-                    %endif
                     <% discrete = entry3.discrete %>
                             %if discrete:
                     DISCRETE
+                    %endif
+                    <% encoding = entry3.encoding %>
+                            %if encoding:
+                    ENCODING
+                        "${encoding.encoding}"  /* encoding */
                     %endif
                     <% extended_limits = entry3.extended_limits %>
                             %if extended_limits:
@@ -1712,15 +1692,10 @@ ${aml_section.text}
                     FORMAT
                         "${format.formatString}"  /* formatString */
                     %endif
-                    <% guard_rails = entry3.guard_rails %>
-                            %if guard_rails:
-                    GUARD_RAILS
-                    %endif
-                    <% max_refresh = entry3.max_refresh %>
-                            %if max_refresh:
-                    MAX_REFRESH
-                        ${max_refresh.scalingUnit}  /* scalingUnit */
-                        ${max_refresh.rate}  /* rate */
+                    <% matrix_dim = entry3.matrix_dim %>
+                            %if matrix_dim:
+                    MATRIX_DIM
+                        ${" ".join(["{1:}{0:}{1:}".format(str(x), "") for x in matrix_dim.numbers ])}
                     %endif
                     <% number = entry3.number %>
                             %if number:
@@ -1732,26 +1707,10 @@ ${aml_section.text}
                     PHYS_UNIT
                         "${phys_unit.unit}"  /* unit */
                     %endif
-                    <% read_only = entry3.read_only %>
-                            %if read_only:
-                    READ_ONLY
-                    %endif
-                    <% ref_memory_segment = entry3.ref_memory_segment %>
-                            %if ref_memory_segment:
-                    REF_MEMORY_SEGMENT
-                        ${ref_memory_segment.name}  /* name */
-                    %endif
                     <% step_size = entry3.step_size %>
                             %if step_size:
                     STEP_SIZE
                         ${step_size.stepSize}  /* stepSize */
-                    %endif
-                    <% virtual_characteristic = entry3.virtual_characteristic %>
-                            %if virtual_characteristic:
-                    /begin VIRTUAL_CHARACTERISTIC
-                        "${virtual_characteristic.formula}"  /* formula */
-                        ${" ".join([str(x) for x in virtual_characteristic.characteristic_id ])}
-                    /end VIRTUAL_CHARACTERISTIC
                     %endif
                 /end TYPEDEF_CHARACTERISTIC
             %endfor
@@ -1768,6 +1727,50 @@ ${aml_section.text}
                     ${entry3.accuracy}  /* accuracy */
                     ${entry3.lowerLimit}  /* lowerLimit */
                     ${entry3.upperLimit}  /* upperLimit */
+                    <% address_type = entry3.address_type %>
+                            %if address_type:
+                    ADDRESS_TYPE
+                        ${address_type.addressType}  /* addressType */
+                    %endif
+                    <% bit_mask = entry3.bit_mask %>
+                            %if bit_mask:
+                    BIT_MASK
+                        ${bit_mask.mask}  /* mask */
+                    %endif
+                    <% byte_order = entry3.byte_order %>
+                            %if byte_order:
+                    BYTE_ORDER
+                        ${byte_order.byteOrder}  /* byteOrder */
+                    %endif
+                    <% discrete = entry3.discrete %>
+                            %if discrete:
+                    DISCRETE
+                    %endif
+                    <% error_mask = entry3.error_mask %>
+                            %if error_mask:
+                    ERROR_MASK
+                        ${error_mask.mask}  /* mask */
+                    %endif
+                    <% format = entry3.format %>
+                            %if format:
+                    FORMAT
+                        "${format.formatString}"  /* formatString */
+                    %endif
+                    <% layout = entry3.layout %>
+                            %if layout:
+                    LAYOUT
+                        ${layout.indexMode}  /* indexMode */
+                    %endif
+                    <% matrix_dim = entry3.matrix_dim %>
+                            %if matrix_dim:
+                    MATRIX_DIM
+                        ${" ".join(["{1:}{0:}{1:}".format(str(x), "") for x in matrix_dim.numbers ])}
+                    %endif
+                    <% phys_unit = entry3.phys_unit %>
+                            %if phys_unit:
+                    PHYS_UNIT
+                        "${phys_unit.unit}"  /* unit */
+                    %endif
                 /end TYPEDEF_MEASUREMENT
             %endfor
             %endif
@@ -1783,30 +1786,35 @@ ${aml_section.text}
                     %for entry4 in structure_component:
                         /begin STRUCTURE_COMPONENT
                             ${entry4.name}  /* name */
-                            ${entry4.type_Ref}  /* type_Ref */
-                            ${entry4.offset}  /* offset */
+                            ${entry4.typedefName}  /* type_Ref */
+                            ${entry4.addressOffset}  /* offset */
+                            <% address_type = entry4.address_type %>
+                                      %if address_type:
+                              ADDRESS_TYPE
+                                  ${address_type.addressType}  /* addressType */
+                              %endif
+                            <% layout = entry4.layout %>
+                                      %if layout:
+                              LAYOUT
+                                  ${layout.indexMode}  /* indexMode */
+                              %endif
                             <% matrix_dim = entry4.matrix_dim %>
                                       %if matrix_dim:
                               MATRIX_DIM
                                   ${" ".join(["{1:}{0:}{1:}".format(str(x), "") for x in matrix_dim.numbers ])}
                               %endif
-                            <% number = entry4.number %>
-                                      %if number:
-                              NUMBER
-                                  ${number.number}  /* number */
-                              %endif
-                            <% symbol_type_link = entry4.symbol_type_link %>
-                                      %if symbol_type_link:
+                            <% symbol_link = entry4.symbol_link %>
+                                      %if symbol_link:
                               SYMBOL_TYPE_LINK
-                                  "${symbol_type_link.link}"  /* link */
+                                  "${symbol_link.link}"  /* link */
                               %endif
                         /end STRUCTURE_COMPONENT
                     %endfor
                     %endif
-                    <% symbol_type_link = entry3.symbol_type_link %>
-                            %if symbol_type_link:
+                    <% symbol_link = entry3.symbol_link %>
+                            %if symbol_link:
                     SYMBOL_TYPE_LINK
-                        "${symbol_type_link.link}"  /* link */
+                        "${symbol_link.link}"  /* link */
                     %endif
                 /end TYPEDEF_STRUCTURE
             %endfor
@@ -1923,6 +1931,176 @@ ${aml_section.text}
                         "${var_separator.separator}"  /* separator */
                     %endif
             /end VARIANT_CODING
+            %endif
+              <% blob = entry2.blob %>
+                    %if blob:
+            %for entry3 in blob:
+                /begin BLOB
+                    ${entry3.name}  /* name */
+                    "${entry3.longIdentifier}"  /* longIdentifier */
+                    ${entry3.address}  /* address */
+                    ${entry3.size}  /* size */
+                    <% annotation = entry3.annotation %>
+                            %if annotation:
+                    %for entry4 in annotation:
+                        /begin ANNOTATION
+                            <% annotation_label = entry4.annotation_label %>
+                                      %if annotation_label:
+                              ANNOTATION_LABEL
+                                  "${annotation_label.label}"  /* label */
+                              %endif
+                            <% annotation_origin = entry4.annotation_origin %>
+                                      %if annotation_origin:
+                              ANNOTATION_ORIGIN
+                                  "${annotation_origin.origin}"  /* origin */
+                              %endif
+                            <% annotation_text = entry4.annotation_text %>
+                                      %if annotation_text:
+                              /begin ANNOTATION_TEXT
+                                  ${" ".join(["{1:}{0:}{1:}".format(str(x),  '"' ) for x in annotation_text.text ])}
+                              /end ANNOTATION_TEXT
+                              %endif
+                        /end ANNOTATION
+                    %endfor
+                    %endif
+                    <% address_type = entry3.address_type %>
+                            %if address_type:
+                    ADDRESS_TYPE
+                        ${address_type.addressType}  /* addressType */
+                    %endif
+                    <% calibration_access = entry3.calibration_access %>
+                            %if calibration_access:
+                    CALIBRATION_ACCESS
+                        ${calibration_access.type}  /* type */
+                    %endif
+                    <% display_identifier = entry3.display_identifier %>
+                            %if display_identifier:
+                    DISPLAY_IDENTIFIER
+                        ${display_identifier.display_name}  /* display_name */
+                    %endif
+                    <% ecu_address_extension = entry3.ecu_address_extension %>
+                            %if ecu_address_extension:
+                    ECU_ADDRESS_EXTENSION
+                        ${ecu_address_extension.extension}  /* extension */
+                    %endif
+                    <% if_data = entry3.if_data %>
+                            %if if_data:
+                    %for entry4 in if_data:
+                    ${entry4.raw}
+                    %endfor
+                    %endif
+                    <% max_refresh = entry3.max_refresh %>
+                            %if max_refresh:
+                    MAX_REFRESH
+                        ${max_refresh.scalingUnit}  /* scalingUnit */
+                        ${max_refresh.rate}  /* rate */
+                    %endif
+                    <% model_link = entry3.model_link %>
+                            %if model_link:
+                    MODEL_LINK
+                        "${model_link.link}"  /* modelLink */
+                    %endif
+                    <% symbol_link = entry3.symbol_link %>
+                            %if symbol_link:
+                    SYMBOL_LINK
+                        "${symbol_link.symbolName}"  /* symbolName */
+                        ${symbol_link.offset}  /* offset */
+                    %endif
+                /end BLOB
+            %endfor
+            %endif
+              <% transformer = entry2.transformer %>
+                    %if transformer:
+            %for entry3 in transformer:
+                /begin TRANSFORMER
+                    ${entry3.name}  /* name */
+                    "${entry3.version}"  /* version */
+                    "${entry3.executable32}"  /* executable32 */
+                    "${entry3.executable64}"  /* executable64 */
+                    ${entry3.timeout}  /* timeout */
+                    ${entry3.trigger}  /* trigger */
+                    ${entry3.inverseTransformer}  /* inverseTransformer */
+                    <% transformer_in_objects = entry3.transformer_in_objects %>
+                            %if transformer_in_objects:
+                    /begin TRANSFORMER_IN_OBJECTS
+                        ${" ".join([str(x) for x in transformer_in_objects.identifier ])}
+                    /end TRANSFORMER_IN_OBJECTS
+                    %endif
+                    <% transformer_out_objects = entry3.transformer_out_objects %>
+                            %if transformer_out_objects:
+                    /begin TRANSFORMER_OUT_OBJECTS
+                        ${" ".join([str(x) for x in transformer_out_objects.identifier ])}
+                    /end TRANSFORMER_OUT_OBJECTS
+                    %endif
+                /end TRANSFORMER
+            %endfor
+            %endif
+              <% typedef_axis = entry2.typedef_axis %>
+                    %if typedef_axis:
+            %for entry3 in typedef_axis:
+                /begin TYPEDEF_AXIS
+                    ${entry3.name}  /* name */
+                    "${entry3.longIdentifier}"  /* longIdentifier */
+                    ${entry3.inputQuantity}  /* inputQuantity */
+                    ${entry3.depositAttr}  /* depositAttr */
+                    ${entry3.maxDiff}  /* maxDiff */
+                    ${entry3.conversion}  /* conversion */
+                    ${entry3.maxAxisPoints}  /* maxAxisPoints */
+                    ${entry3.lowerLimit}  /* lowerLimit */
+                    ${entry3.upperLimit}  /* upperLimit */
+                    <% byte_order = entry3.byte_order %>
+                            %if byte_order:
+                    BYTE_ORDER
+                        ${byte_order.byteOrder}  /* byteOrder */
+                    %endif
+                    <% deposit = entry3.deposit %>
+                            %if deposit:
+                    DEPOSIT
+                        ${deposit.mode}  /* mode */
+                    %endif
+                    <% extended_limits = entry3.extended_limits %>
+                            %if extended_limits:
+                    EXTENDED_LIMITS
+                        ${extended_limits.lowerLimit}  /* lowerLimit */
+                        ${extended_limits.upperLimit}  /* upperLimit */
+                    %endif
+                    <% format = entry3.format %>
+                            %if format:
+                    FORMAT
+                        "${format.formatString}"  /* formatString */
+                    %endif
+                    <% monotony = entry3.monotony %>
+                            %if monotony:
+                    MONOTONY
+                        ${monotony.monotony}  /* monotony */
+                    %endif
+                    <% phys_unit = entry3.phys_unit %>
+                            %if phys_unit:
+                    PHYS_UNIT
+                        "${phys_unit.unit}"  /* unit */
+                    %endif
+                    <% step_size = entry3.step_size %>
+                            %if step_size:
+                    STEP_SIZE
+                        ${step_size.stepSize}  /* stepSize */
+                    %endif
+                /end TYPEDEF_AXIS
+            %endfor
+            %endif
+              <% typedef_blob = entry2.typedef_blob %>
+                    %if typedef_blob:
+            %for entry3 in typedef_blob:
+                /begin TYPEDEF_BLOB
+                    ${entry3.name}  /* name */
+                    "${entry3.longIdentifier}"  /* longIdentifier */
+                    ${entry3.size}  /* size */
+                    <% address_type = entry3.address_type %>
+                            %if address_type:
+                    ADDRESS_TYPE
+                        ${address_type.addressType}  /* addressType */
+                    %endif
+                /end TYPEDEF_BLOB
+            %endfor
             %endif
           /end MODULE
       %endfor

@@ -219,7 +219,7 @@ class Preprocessor {
 
             skip_bom(file);
 
-            for (auto token : tokenizer(file)) {
+            for (const auto& token : tokenizer(file)) {
                 if (skip_tokens > 0) {
                     if (token.token_class() != TokenClass::COMMENT) {
                         skip_tokens--;

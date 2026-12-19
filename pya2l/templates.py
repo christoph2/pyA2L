@@ -36,25 +36,15 @@ from mako import exceptions
 from mako.runtime import Context
 from mako.template import Template
 
-
 # from csstuff import strings
 
 
 def indentText(text: str, leftmargin: int = 0):
-    return "\n".join(
-        [
-            (
-                "%s%s"
-                % (
-                    (" " * leftmargin),
-                    line,
-                )
-                if line
-                else ""
-            )
-            for line in text.splitlines()
-        ]
-    )
+    lines = text.splitlines()
+    if leftmargin == 0:
+        return "\n".join(lines)
+    prefix = " " * leftmargin
+    return "\n".join(f"{prefix}{line}" if line else "" for line in lines)
 
 
 # TODO: rename to 'renderTemplate'!
@@ -62,12 +52,14 @@ def indentText(text: str, leftmargin: int = 0):
 
 def doTemplate(
     tmpl,
-    namespace={},
+    namespace=None,
     leftMargin=0,
     rightMargin=80,
     formatExceptions=True,
     encoding="utf-8",
 ):
+    if namespace is None:
+        namespace = {}
     buf = StringIO()
     ctx = Context(buf, **namespace)
     try:
@@ -75,7 +67,7 @@ def doTemplate(
             filename=tmpl, output_encoding=encoding, format_exceptions=formatExceptions
         )  # nosec B702 — Mako generates ASAP2/A2L plain-text protocol files, not HTML; XSS is not applicable
         tobj.render_context(ctx)
-    except Exception:
+    except Exception:  # noqa: BLE001 - template errors are rendered, not propagated
         print(exceptions.text_error_template().render())
         return None
     # return strings.reformat(buf.getvalue(), leftMargin, rightMargin)
@@ -84,12 +76,14 @@ def doTemplate(
 
 def doTemplateFromText(
     tmpl,
-    namespace={},
+    namespace=None,
     leftMargin=0,
     rightMargin=80,
     formatExceptions=True,
     encoding="utf-8",
 ):
+    if namespace is None:
+        namespace = {}
     buf = StringIO()
     ctx = Context(buf, **namespace)
     try:
@@ -97,7 +91,7 @@ def doTemplateFromText(
             text=tmpl, output_encoding=encoding, format_exceptions=formatExceptions
         )  # nosec B702 — generates A2L plain-text, not HTML
         tobj.render_context(ctx)
-    except Exception:
+    except Exception:  # noqa: BLE001 - template errors are rendered, not propagated
         print(exceptions.text_error_template().render())
         return None
     return indentText(buf.getvalue(), leftMargin)  # , rightMargin)
