@@ -966,10 +966,10 @@ def write_typedefs(out, typedef_chars: list[Any] | None, typedef_meas: list[Any]
                 for sc in ts.structure_component:
                     out.write("      /begin STRUCTURE_COMPONENT\n")
                     out.write(f"        {sc.name}  /* name */\n")
-                    typedef_name = safe_get(sc, 'typedefName') or safe_get(sc, 'type_ref') or '-'
-                    offset = safe_get(sc, 'addressOffset')
+                    typedef_name = safe_get(sc, "typedefName") or safe_get(sc, "type_ref") or "-"
+                    offset = safe_get(sc, "addressOffset")
                     if offset is None:
-                        offset = safe_get(sc, 'offset') or 0
+                        offset = safe_get(sc, "offset") or 0
                     out.write(f"        {typedef_name}  /* type_Ref */\n")
                     out.write(f"        {offset}  /* offset */\n")
                     at = safe_get(sc, "address_type")

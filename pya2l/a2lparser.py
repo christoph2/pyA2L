@@ -384,12 +384,7 @@ def update_tables(session, tables):
         chunk_size = 400
         for start in range(0, len(names), chunk_size):
             chunk = names[start : start + chunk_size]
-            rows = (
-                session.query(master_table)
-                .filter(master_table.name.in_(chunk))
-                .order_by(master_table.rid)
-                .all()
-            )
+            rows = session.query(master_table).filter(master_table.name.in_(chunk)).order_by(master_table.rid).all()
             for inst in rows:
                 instances.setdefault(inst.name, inst)
         for name, values in entries:
