@@ -196,3 +196,6 @@ built_wheel/
 out.txt
 trace.txt
 result.xml
+
+# local test/benchmark artifacts
+.ecu_test_tmp/

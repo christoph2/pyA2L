@@ -32,10 +32,11 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from operator import itemgetter
 
+import numpy as np
+
+from pya2l import exceptions
 
 _logger = logging.getLogger(__name__)
-
-import numpy as np
 
 
 class Config:
@@ -72,9 +73,6 @@ except ImportError:
 def _require_compute(feature: str) -> None:
     if not _COMPUTE_AVAILABLE:
         raise ImportError(f"'{feature}' requires scipy and numexpr. Install them with: pip install pya2ldb[compute]")
-
-
-from pya2l import exceptions
 
 
 POW = re.compile(r"pow\s*\((?P<params>.*?)\s*\)", re.IGNORECASE)

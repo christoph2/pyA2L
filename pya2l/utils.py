@@ -31,11 +31,11 @@ import logging
 import pathlib
 import threading
 from enum import IntEnum
+from io import BytesIO as StringIO
 from unicodedata import normalize
 
 # from chardet.universaldetector import UniversalDetector
 import chardet
-
 
 _logger = logging.getLogger(__name__)
 
@@ -45,9 +45,6 @@ def slicer(iterable, sliceLength, converter=None):
         converter = type(iterable)
     length = len(iterable)
     return [converter(*(iterable[item : item + sliceLength])) for item in range(0, length, sliceLength)]
-
-
-from io import BytesIO as StringIO
 
 
 def createStringBuffer(*args):

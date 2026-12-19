@@ -53,9 +53,6 @@ from collections.abc import Sequence
 from io import TextIOWrapper
 from pathlib import Path
 
-
-RICH_AVAILABLE = importlib.util.find_spec("rich") is not None
-
 import pya2l.model as model
 from pya2l.a2lparser import ProgressCallback
 from pya2l.exceptions import MathError, RangeError, StructuralError
@@ -68,6 +65,8 @@ from pya2l.imex import (  # noqa: F401
 from pya2l.logger import Logger
 from pya2l.templates import doTemplateFromText
 from pya2l.version import __version__  # noqa: F401
+
+RICH_AVAILABLE = importlib.util.find_spec("rich") is not None
 
 
 def install_rich_tracebacks(show_locals: bool = True, max_frames: int = 3) -> bool:

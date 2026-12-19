@@ -44,7 +44,6 @@ from sqlalchemy.orm import as_declarative, backref, declared_attr, relationship
 from pya2l.model.mixins import AxisDescrMixIn, CompareByPositionMixIn
 from pya2l.utils import SingletonBase
 
-
 if TYPE_CHECKING:
     from pya2l.aml.ifdata_parser import SectionDiagnostics
 
