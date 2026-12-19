@@ -28,7 +28,6 @@ __copyright__ = """
 from dataclasses import dataclass
 from enum import IntEnum
 
-
 class Referer(IntEnum):
     """"""
 

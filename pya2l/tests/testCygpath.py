@@ -2,7 +2,6 @@ import unittest
 
 from pya2l.utils import cygpathToWin
 
-
 class TestCygpath(unittest.TestCase):
     def test01(self):
         self.assertEqual(

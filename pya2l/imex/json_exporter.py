@@ -23,7 +23,6 @@ from sqlalchemy.orm import selectinload
 import pya2l.model as model
 from pya2l.model import A2LDatabase
 
-
 @dataclass
 class ExporterConfig:
     """Configuration for the JSON exporter."""

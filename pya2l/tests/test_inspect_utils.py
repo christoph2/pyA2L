@@ -11,7 +11,6 @@ from pya2l.api.inspect import (
     fnc_np_shape,
 )
 
-
 class TestAsamTypeSize:
     """Tests for asam_type_size function."""
 

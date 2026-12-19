@@ -12,7 +12,6 @@
 import os
 import sys
 
-
 def get_version():
     import re
     from pathlib import Path

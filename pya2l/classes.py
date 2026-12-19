@@ -27,7 +27,6 @@ from dataclasses import dataclass, field, make_dataclass
 
 from pya2l.utils import SingletonBase
 
-
 def camel_case(name, upper_first=True):
     splitty = [n.lower() for n in name.split("_")]
     result = []

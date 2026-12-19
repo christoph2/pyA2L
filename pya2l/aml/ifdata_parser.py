@@ -19,7 +19,6 @@ from pya2l.a2lparser_ext import AmlType, unmarshal
 from pya2l.aml.ifdata_lexer import IfDataLexer
 from pya2l.logger import Logger
 
-
 class IntEnum314(IntEnum):
     @classmethod
     def _prepare_classdict(cls, classdict):

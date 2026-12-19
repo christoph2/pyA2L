@@ -29,7 +29,6 @@ from pya2l.api.inspect import (
     VariantCoding,
 )
 
-
 @pytest.fixture
 def parser():
     return A2LParser()

@@ -1,6 +1,5 @@
 from pya2l.cse_units import CSE, Referer
 
-
 def test_cse_units_existence():
     assert 0 in CSE
     assert 6 in CSE
