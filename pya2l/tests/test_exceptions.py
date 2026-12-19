@@ -2,6 +2,7 @@ import pytest
 
 from pya2l.exceptions import MathError, RangeError, StructuralError
 
+
 def test_math_error():
     with pytest.raises(MathError):
         raise MathError("Math error")

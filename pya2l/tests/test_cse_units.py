@@ -1,5 +1,6 @@
 from pya2l.cse_units import CSE, Referer
 
+
 def test_cse_units():
     assert 0 in CSE
     assert CSE[0].unit == "1 µsec"

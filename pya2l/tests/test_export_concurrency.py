@@ -5,6 +5,7 @@ import pya2l.imex.a2l_exporter as a2l_exporter
 import pya2l.model as model
 from pya2l.model import A2LDatabase
 
+
 def test_export_allows_concurrent_writer(tmp_path):
     db_path = tmp_path / "example.a2ldb"
     builder = A2LDatabase(str(db_path))

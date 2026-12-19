@@ -26,6 +26,7 @@ __copyright__ = """
 
 from pya2l.logger import Logger
 
+
 class MixInBase:
 
     logger = Logger(__name__)

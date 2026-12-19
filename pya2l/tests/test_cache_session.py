@@ -4,6 +4,7 @@ from pathlib import Path
 from pya2l import DB
 from pya2l.api.inspect import CachedBase, Project
 
+
 class _DummySession:
     def __init__(self):
         self.info = {}

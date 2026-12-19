@@ -18,6 +18,7 @@ from pya2l.aml.ifdata_parser import (
     TaggedStructMember,
 )
 
+
 @pytest.mark.parametrize(
     ("pdt_type", "array", "token_type", "value", "valid"),
     [

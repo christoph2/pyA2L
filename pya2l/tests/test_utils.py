@@ -15,6 +15,7 @@ from pya2l.utils import (
     slicer,
 )
 
+
 def test_slicer():
     assert list(slicer([1, 2, 3, 4, 5], 2, converter=lambda *x: list(x))) == [[1, 2], [3, 4], [5]]
     assert list(slicer([1, 2, 3, 4, 5], 3, converter=lambda *x: list(x))) == [[1, 2, 3], [4, 5]]

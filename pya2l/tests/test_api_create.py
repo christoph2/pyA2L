@@ -16,6 +16,7 @@ from pya2l.api.create import (
     RecordLayoutCreator,
 )
 
+
 @pytest.fixture
 def session():
     engine = sqlalchemy.create_engine("sqlite:///:memory:")

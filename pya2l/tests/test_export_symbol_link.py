@@ -5,6 +5,7 @@ import pya2l.imex.a2l_exporter as a2l_exporter
 import pya2l.model as model
 from pya2l.model import A2LDatabase
 
+
 def test_export_symbol_link_missing_offset(tmp_path, caplog):
     db_path = tmp_path / "sym.a2ldb"
     builder = A2LDatabase(str(db_path))

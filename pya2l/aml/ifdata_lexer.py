@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Any
 
+
 class IntEnum314(IntEnum):
     @classmethod
     def _prepare_classdict(cls, classdict):

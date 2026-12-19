@@ -5,6 +5,7 @@ import pytest
 import pya2l
 import pya2l.model as model
 
+
 def test_open_existing_keeps_database_owner_alive(tmp_path, monkeypatch):
     monkeypatch.setattr(model.SessionProxy, "setup_ifdata_parser", lambda self, loglevel="INFO": None)
 
