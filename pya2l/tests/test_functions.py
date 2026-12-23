@@ -10,7 +10,6 @@ import pytest
 from pya2l import exceptions, functions
 from pya2l.functions import _COMPUTE_AVAILABLE
 
-
 requires_compute = pytest.mark.skipif(not _COMPUTE_AVAILABLE, reason="requires pya2ldb[compute]")
 
 
@@ -46,7 +45,7 @@ expected = [None, None]
 def test_interpolate1D_out_of_bounds(x, expected):
     interp = functions.Interpolate1D(pairs=zip(Xs, Ys), saturate=False)
     with pytest.raises(ValueError):
-        interp(x) == expected
+        assert interp(x) == expected
 
 
 @requires_compute

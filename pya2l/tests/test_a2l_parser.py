@@ -6,7 +6,6 @@ from pya2l import _render_a2l, model
 from pya2l.a2lparser import A2LParser
 from pya2l.aml.ifdata_parser import ParsingError
 
-
 MINIMAL_A2L = """
 ASAP2_VERSION 1 71
 /begin PROJECT MiniProject "Minimal A2L Project"
@@ -387,7 +386,7 @@ def parser():
         try:
             if not db._closed:
                 db.close()
-        except Exception:  # nosec B110
+        except Exception:  # noqa: BLE001, S110  # nosec B110
             pass
     gc.collect()
 

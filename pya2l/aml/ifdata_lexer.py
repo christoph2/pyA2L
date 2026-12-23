@@ -25,7 +25,7 @@ class IfDataTokenType(IntEnum314):
     WS = 9
 
 
-@dataclass
+@dataclass(slots=True)
 class IfDataToken:
     type: IfDataTokenType
     value: Any
@@ -80,11 +80,37 @@ EXPRESSIONS = [
 ]
 
 
+DEFAULT_SKIP = (IfDataTokenType.WS, IfDataTokenType.COMMENT)
+
+
+PAT_MASTER = re.compile(
+    r"(?P<WS>\s+)"
+    r"|(?P<COMMENT>/\*[\s\S]*?\*/|//[^\r\n]*)"
+    r"|(?P<STRING>\"(?:\\[\s\S]|[^\"\\])*\")"
+    r"|(?P<FLOAT>[+\-]?(?:(?:\d+[.]\d*|[.]\d+)(?:[eE][+\-]?\d+)?|\d+[eE][+\-]?\d+))"
+    r"|(?P<INT>[+\-]?(?:0[xX][0-9a-fA-F]+|[0-9]+))"
+    r"|(?P<BEGIN>/begin)"
+    r"|(?P<END>/end)"
+    r"|(?P<IDENT>[a-zA-Z_][a-zA-Z_0-9.]*\b)"
+)
+
+_MASTER_TOKENS = {
+    "WS": (IfDataTokenType.WS, identity),
+    "COMMENT": (IfDataTokenType.COMMENT, identity),
+    "STRING": (IfDataTokenType.STRING, stripper),
+    "FLOAT": (IfDataTokenType.FLOAT, convert_to_float),
+    "INT": (IfDataTokenType.INT, convert_to_int),
+    "BEGIN": (IfDataTokenType.BEGIN, identity),
+    "END": (IfDataTokenType.END, identity),
+    "IDENT": (IfDataTokenType.IDENT, identity),
+}
+
+
 class IfDataLexer:
-    def __init__(self, section: str, skip_list: list[IfDataTokenType] = [IfDataTokenType.WS, IfDataTokenType.COMMENT]):
+    def __init__(self, section: str, skip_list: tuple[IfDataTokenType, ...] | None = None):
         self.section = section
         self.section_length = len(section)
-        self.skip_list = skip_list
+        self.skip_list = DEFAULT_SKIP if skip_list is None else skip_list
         self.pos = 0
         self.diagnostics: list[LexerDiagnostic] = []
         self._recover = False
@@ -110,15 +136,14 @@ class IfDataLexer:
             raise ValueError(f"Unterminated IF_DATA comment at position {self.pos}")
         if self.section[self.pos] == '"' and not PAT_STRING.match(self.section, self.pos):
             raise ValueError(f"Unterminated IF_DATA string at position {self.pos}")
-        for code, expr, converter in EXPRESSIONS:
-            match = expr.match(self.section, self.pos)
-            if match:
-                position = self.pos
-                self.pos += match.end() - match.start()
-                text = match.group()
-                if code in self.skip_list:
-                    return None
-                return IfDataToken(code, converter(text), position)
+        match = PAT_MASTER.match(self.section, self.pos)
+        if match is not None:
+            position = self.pos
+            self.pos = match.end()
+            code, converter = _MASTER_TOKENS[match.lastgroup]
+            if code in self.skip_list:
+                return None
+            return IfDataToken(code, converter(match.group()), position)
         position = self.pos
         value = self.section[position]
         self.diagnostics.append(LexerDiagnostic(f"Invalid character {value!r}", position))
@@ -126,29 +151,20 @@ class IfDataLexer:
         return IfDataToken(IfDataTokenType.NONE, value, position) if self._recover else None
 
 
-def ifdata_lexer(
-    section: str, skip_list: list[IfDataTokenType] = [IfDataTokenType.WS, IfDataTokenType.COMMENT]
-) -> list[IfDataToken]:
+def ifdata_lexer(section: str, skip_list: tuple[IfDataTokenType, ...] | None = None) -> list[IfDataToken]:
+    skip = DEFAULT_SKIP if skip_list is None else skip_list
     length = len(section)
     pos = 0
     result = []
 
     while pos < length:
-        found = False
-        for code, expr in EXPRESSIONS:
-            match = expr.match(section, pos)
-            if match:
-                pos += match.end() - match.start()
-                if pos > 60:
-                    print()
-                text = match.group()
-                if code in skip_list:
-                    continue
-                print(code.name, text)
-                found = True
-                result.append(IfDataToken(code, text))
+        match = PAT_MASTER.match(section, pos)
+        if match is not None:
+            pos = match.end()
+            code, converter = _MASTER_TOKENS[match.lastgroup]
+            if code in skip:
                 continue
-        if not found:
-            print(f"Invalid char {section[pos]!r}")
+            result.append(IfDataToken(code, converter(match.group())))
+        else:
             pos += 1
     return result

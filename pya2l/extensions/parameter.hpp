@@ -214,8 +214,12 @@ class ParameterTupleParser {
         return m_state;
     }
 
-    table_t get_table() const noexcept {
+    const table_t& get_table() const noexcept {
         return m_rows;
+    }
+
+    table_t take_table() noexcept {
+        return std::move(m_rows);
     }
 
     void finished() noexcept {

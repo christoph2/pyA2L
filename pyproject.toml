@@ -150,7 +150,7 @@ exclude = '''
 [tool.isort]
 profile = "black"
 force_single_line = false
-lines_after_imports = 2
+lines_after_imports = -1
 
 [tool.mypy]
 strict = false
@@ -178,8 +178,13 @@ disable_error_code = ["call-arg", "attr-defined"]
 # Declarative SQLAlchemy classes override __tablename__ dynamically.
 # This produces false-positive "assignment" errors in mypy for this module.
 [[tool.mypy.overrides]]
-module = "pya2l.model.__init__"
+module = "pya2l.model"
 disable_error_code = ["assignment"]
+
+# Dynamic reflection over untyped SQLAlchemy ORM models cannot be type-checked statically.
+[[tool.mypy.overrides]]
+module = "pya2l.api.inspect"
+ignore_errors = true
 
 [tool.ruff]
 target-version = "py312"
