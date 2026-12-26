@@ -77,8 +77,6 @@ def _require_compute(feature: str) -> None:
 from pya2l import exceptions
 
 
-POW = re.compile(r"pow\s*\((?P<params>.*?)\s*\)", re.IGNORECASE)
-SYSC = re.compile(r"sysc\s*\((?P<param>.*?)\s*\)", re.IGNORECASE)
 HEX_INT = re.compile(r"0x[0-9a-fA-F]+")
 
 
@@ -607,29 +605,70 @@ class Formula(FormulaBase):
         # normalize hex integer literals to decimal for numexpr
         result = HEX_INT.sub(lambda m: str(int(m.group(0), 16)), result)
 
-        # replace 'pow(a, b)' with '(a ** b)'
-        while True:
-            match = POW.search(result)
-            if match:
-                params = [p.strip() for p in match.group("params").split(",")]
-                pow_expr = "({} ** {})".format(*params)
-                head = result[: match.start()]
-                tail = result[match.end() :]
-                result = f"{head}{pow_expr}{tail}"
-            else:
-                break
-        # replace 'sysc(a)' with concrete value
-        while True:
-            match = SYSC.search(result)
-            if match:
-                param = match.group("param").strip()
-                value = self.sysc(param)
-                head = result[: match.start()]
-                tail = result[match.end() :]
-                result = f"{head}{value}{tail}"
-            else:
-                break
+        # Replace special calls with a single pass over the formula. Rebuilding
+        # the whole formula for every match used to make this quadratic.
+        result = self._replace_special_calls(result)
         return result.strip()
+
+    def _replace_special_calls(self, text: str) -> str:
+        call = re.compile(r"\b(pow|sysc)\b\s*\(", re.IGNORECASE)
+        pieces: list[str] = []
+        position = 0
+
+        while position < len(text):
+            match = call.search(text, position)
+            if match is None:
+                pieces.append(text[position:])
+                break
+
+            pieces.append(text[position : match.start()])
+            opening = match.end() - 1
+            closing = self._find_closing_parenthesis(text, opening)
+            if closing < 0:
+                pieces.append(text[match.start() :])
+                break
+
+            name = match.group(1).lower()
+            arguments = self._replace_special_calls(text[opening + 1 : closing])
+            if name == "pow":
+                params = self._split_top_level(arguments)
+                if len(params) != 2:
+                    raise ValueError("pow() requires exactly two parameters.")
+                pieces.append(f"({params[0].strip()} ** {params[1].strip()})")
+            else:
+                pieces.append(str(self.sysc(arguments.strip())))
+
+            position = closing + 1
+
+        return "".join(pieces)
+
+    @staticmethod
+    def _find_closing_parenthesis(text: str, opening: int) -> int:
+        depth = 0
+        for index in range(opening, len(text)):
+            if text[index] == "(":
+                depth += 1
+            elif text[index] == ")":
+                depth -= 1
+                if depth == 0:
+                    return index
+        return -1
+
+    @staticmethod
+    def _split_top_level(text: str) -> list[str]:
+        params: list[str] = []
+        start = 0
+        depth = 0
+        for index, char in enumerate(text):
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif char == "," and depth == 0:
+                params.append(text[start:index])
+                start = index + 1
+        params.append(text[start:])
+        return params
 
     def int_to_physical(self, *args):
         """"""  # noqa: DAR101, DAR201

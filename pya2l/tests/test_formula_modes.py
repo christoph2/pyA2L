@@ -149,3 +149,16 @@ def test_x_alias_and_spacing_pow_sysc():
     # legacy with carets-as-power
     f = Formula(" X ^ 3  + sysc( A )", legacy=True, system_constants={"A": 1})
     assert f.int_to_physical(2) == 8 + 1
+
+
+@requires_compute
+def test_nested_pow_and_sysc_expansion():
+    f = Formula("pow(sysc(A), pow(2, 3))", system_constants={"A": 3})
+    assert f.int_to_physical(1) == 3**8
+
+
+@requires_compute
+def test_many_pow_and_sysc_expansions():
+    formula = " + ".join(["pow(X1, 2)", "sysc(A)"] * 1000)
+    f = Formula(formula, system_constants={"A": 1})
+    assert f.formula.count("**") == 1000
