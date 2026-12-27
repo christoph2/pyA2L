@@ -1737,6 +1737,25 @@ ${aml_section.text}
                     BIT_MASK
                         ${bit_mask.mask}  /* mask */
                     %endif
+                    <% bit_operation = entry3.bit_operation %>
+                            %if bit_operation:
+                    /begin BIT_OPERATION
+                    <% left_shift = bit_operation.left_shift %>
+                              %if left_shift:
+                              LEFT_SHIFT
+                                  ${left_shift.bitcount}  /* bitcount */
+                              %endif
+                    <% right_shift = bit_operation.right_shift %>
+                              %if right_shift:
+                              RIGHT_SHIFT
+                                  ${right_shift.bitcount}  /* bitcount */
+                              %endif
+                    <% sign_extend = bit_operation.sign_extend %>
+                              %if sign_extend:
+                              SIGN_EXTEND
+                              %endif
+                    /end BIT_OPERATION
+                    %endif
                     <% byte_order = entry3.byte_order %>
                             %if byte_order:
                     BYTE_ORDER

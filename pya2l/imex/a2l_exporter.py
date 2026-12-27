@@ -130,6 +130,23 @@ def write_matrix_dim(out, matrix_dim_obj: Any | None) -> None:
     out.write("      " + " ".join(str(x) for x in nums) + "\n")
 
 
+def write_bit_operation(out, bit_operation_obj: Any | None) -> None:
+    if not bit_operation_obj:
+        return
+    out.write("      /begin BIT_OPERATION\n")
+    if safe_get(bit_operation_obj, "left_shift"):
+        ls = bit_operation_obj.left_shift
+        out.write("        LEFT_SHIFT\n")
+        out.write(f"          {ls.bitcount}  /* bitcount */\n")
+    if safe_get(bit_operation_obj, "right_shift"):
+        rs = bit_operation_obj.right_shift
+        out.write("        RIGHT_SHIFT\n")
+        out.write(f"          {rs.bitcount}  /* bitcount */\n")
+    if safe_get(bit_operation_obj, "sign_extend"):
+        out.write("        SIGN_EXTEND\n")
+    out.write("      /end BIT_OPERATION\n")
+
+
 # Block writer: AxisPts
 def write_axis_pts(out, axis_pts_list: list[Any] | None) -> None:
     if not axis_pts_list:
@@ -656,20 +673,7 @@ def write_measurements(out, measurement_list: list[Any] | None) -> None:
         if bm and safe_get(bm, "mask") is not None:
             out.write("      BIT_MASK\n")
             out.write(f"        {bm.mask}  /* mask */\n")
-        bo_obj = safe_get(m, "bit_operation")
-        if bo_obj:
-            out.write("      /begin BIT_OPERATION\n")
-            if safe_get(bo_obj, "left_shift"):
-                ls = bo_obj.left_shift
-                out.write("        LEFT_SHIFT\n")
-                out.write(f"          {ls.bitcount}  /* bitcount */\n")
-            if safe_get(bo_obj, "right_shift"):
-                rs = bo_obj.right_shift
-                out.write("        RIGHT_SHIFT\n")
-                out.write(f"          {rs.bitcount}  /* bitcount */\n")
-            if safe_get(bo_obj, "sign_extend"):
-                out.write("        SIGN_EXTEND\n")
-            out.write("      /end BIT_OPERATION\n")
+        write_bit_operation(out, safe_get(m, "bit_operation"))
         byte_order = safe_get(m, "byte_order")
         if byte_order and safe_get(byte_order, "byteOrder"):
             out.write("      BYTE_ORDER\n")
@@ -911,6 +915,7 @@ def write_typedefs(out, typedef_chars: list[Any] | None, typedef_meas: list[Any]
             if bm and safe_get(bm, "mask") is not None:
                 out.write("      BIT_MASK\n")
                 out.write(f"        {bm.mask}  /* mask */\n")
+            write_bit_operation(out, safe_get(tm, "bit_operation"))
             byte_order = safe_get(tm, "byte_order")
             if byte_order and safe_get(byte_order, "byteOrder"):
                 out.write("      BYTE_ORDER\n")
