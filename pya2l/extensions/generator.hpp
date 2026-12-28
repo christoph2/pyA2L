@@ -65,6 +65,11 @@ struct Generator {
             return {};
         }
 
+        std::suspend_always yield_value(Ty_&& val) noexcept {
+            m_val = std::move(val);
+            return {};
+        }
+
         void return_void() {
         }
 
@@ -85,7 +90,7 @@ struct Generator {
             return *this;
         }
 
-        Ty_ operator*() noexcept {
+        Ty_& operator*() noexcept {
             return m_h_ptr->promise().m_val;
         }
 

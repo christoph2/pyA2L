@@ -29,16 +29,16 @@ def test_cygpathToWin():
 
 def test_tristate():
     t = Tristate(True)
-    assert t == True  # noqa: E712  - testing Tristate.__eq__ behavior
+    assert t == True  # testing Tristate.__eq__ behavior
     assert str(t) == "True"
     assert repr(t) == "Tristate(True)"
 
     f = Tristate(False)
-    assert f == False  # noqa: E712  - testing Tristate.__eq__ behavior
+    assert f == False  # testing Tristate.__eq__ behavior
 
     n = Tristate(None)
-    assert n != True  # noqa: E712  - testing Tristate.__ne__ behavior
-    assert n != False  # noqa: E712  - testing Tristate.__ne__ behavior
+    assert n != True  # testing Tristate.__ne__ behavior
+    assert n != False  # testing Tristate.__ne__ behavior
 
 
 def test_ffs():

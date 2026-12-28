@@ -5,7 +5,7 @@ import pytest
 from pya2l import _render_a2l, model
 from pya2l.a2lparser import A2LParser
 from pya2l.aml.ifdata_parser import ParsingError
-
+from pya2l.imex import a2l_exporter
 
 MINIMAL_A2L = """
 ASAP2_VERSION 1 71
@@ -387,7 +387,7 @@ def parser():
         try:
             if not db._closed:
                 db.close()
-        except Exception:  # nosec B110
+        except Exception:  # noqa: BLE001, S110  # nosec B110
             pass
     gc.collect()
 
@@ -857,3 +857,66 @@ def test_parse_compu_method_comment(parser, tmp_path):
     assert compu.conversionType == "IDENTICAL"
     assert compu.format == "%6.3"
     assert compu.unit == "unit"
+
+
+TYPEDEF_MEASUREMENT_BIT_OPERATION_A2L = """
+ASAP2_VERSION 1 71
+/begin PROJECT TypedefProject "Typedef BitOperation Test"
+  /begin MODULE TypedefModule "Module with TypedefMeasurement"
+    /begin COMPU_METHOD CompuMethod_Identical
+      "Identical mapping"
+      IDENTICAL
+      "%6.3"
+      ""
+    /end COMPU_METHOD
+
+    /begin TYPEDEF_MEASUREMENT
+      TypedefMeas
+      "Typedef Measurement"
+      UBYTE
+      CompuMethod_Identical
+      1
+      100
+      0 255
+      /begin BIT_OPERATION
+        LEFT_SHIFT
+        2
+      /end BIT_OPERATION
+    /end TYPEDEF_MEASUREMENT
+  /end MODULE
+/end PROJECT
+"""
+
+
+def _assert_typedef_bit_operation(db):
+    tm = db.session.query(model.TypedefMeasurement).filter_by(name="TypedefMeas").first()
+    assert tm is not None
+    assert tm.bit_operation is not None
+    assert tm.bit_operation.left_shift is not None
+    assert tm.bit_operation.left_shift.bitcount == 2
+
+
+def test_typedef_measurement_bit_operation_roundtrip(parser, tmp_path):
+    a2l_file = tmp_path / "typedef_bit_operation.a2l"
+    a2l_file.write_text(TYPEDEF_MEASUREMENT_BIT_OPERATION_A2L, encoding="latin-1")
+
+    db = parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_typedef_bit_operation(db)
+
+    rendered = _render_a2l(db.session, encoding="latin-1")
+    assert "/begin BIT_OPERATION" in rendered
+    assert "LEFT_SHIFT" in rendered
+    assert "2  /* bitcount */" in rendered
+    rendered_path = tmp_path / "typedef_bit_operation_rendered.a2l"
+    rendered_path.write_text(rendered, encoding="latin-1")
+    db_rendered = parser.parse(str(rendered_path), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_typedef_bit_operation(db_rendered)
+
+    exported_path = tmp_path / "typedef_bit_operation_export_db.a2l"
+    a2l_exporter.export_db(db, exported_path)
+    exported = exported_path.read_text(encoding="utf-8")
+    assert "/begin BIT_OPERATION" in exported
+    assert "LEFT_SHIFT" in exported
+    assert "2  /* bitcount */" in exported
+    db_exported = parser.parse(str(exported_path), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_typedef_bit_operation(db_exported)

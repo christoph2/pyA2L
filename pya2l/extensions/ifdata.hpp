@@ -98,7 +98,8 @@ class IfDataBuilder : public IfDataBase {
     ~IfDataBuilder() {
     }
 
-    void add_token(Token& token) noexcept {m_length += token.payload().length();
+    void add_token(const Token& token) noexcept {
+        m_length += token.payload().length();
         m_tokens.emplace_back(token);
     }
 
@@ -135,7 +136,7 @@ class IfDataBuilder : public IfDataBase {
         uint64_t start_line = 0;
         uint64_t start_col  = 0;
 
-        for (auto tk : m_tokens) {
+        for (const auto& tk : m_tokens) {
             if ((tk.token_class() == TokenClass::REGULAR) && (tk.payload() == "IF_DATA")) {
                 start_line = tk.line_numbers().start_line;
                 start_col  = tk.line_numbers().start_col;
@@ -154,7 +155,7 @@ class IfDataBuilder : public IfDataBase {
     }
 
     void write_string(std::string_view text) {
-        m_out << text;
+        m_out.write(text.data(), static_cast<std::streamsize>(std::size(text)));
     }
 
     std::ofstream&     m_out;
@@ -170,10 +171,8 @@ class IfDataReader : public IfDataBase {
 
     IfDataReader() = default;
 
-    IfDataReader(const IfDataReader& other) {
-        m_file_name = other.m_file_name;
-        m_file      = other.m_file;
-        file_map    = other.file_map;
+    IfDataReader(const IfDataReader& other) :
+        m_file_name(other.m_file_name), file_map(other.file_map), m_size(other.m_size) {
     }
 
     IfDataReader(IfDataReader&& other) noexcept {
@@ -300,16 +299,16 @@ class IfDataReader : public IfDataBase {
     }
 
     std::string read_string(std::size_t count) {
-        std::vector<char> buf(count + 1);
-        std::size_t       nread = ::fread(buf.data(), 1, count, m_file);
-        if (nread != count && !::feof(m_file)) {
-            throw std::runtime_error(
-                "[ERROR (pya2l.IfDataReader)]  Failed to read " + std::to_string(count) +
-                " bytes from '" + m_file_name + "'."
-            );
+        std::string result(count, '\0');
+        if (count > 0) {
+            std::size_t nread = ::fread(result.data(), 1, count, m_file);
+            if (nread != count && !::feof(m_file)) {
+                throw std::runtime_error(
+                    "[ERROR (pya2l.IfDataReader)]  Failed to read " + std::to_string(count) +
+                    " bytes from '" + m_file_name + "'."
+                );
+            }
         }
-        buf[count] = '\x00';
-        std::string result{ buf.data() };
         return result;
     }
 

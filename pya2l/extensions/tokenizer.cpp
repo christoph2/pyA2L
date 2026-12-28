@@ -177,9 +177,12 @@ Generator<TokenizerReturnType> tokenizer(std::basic_istream<char> &stream, bool 
     };
 
     auto regular_double_quote = [&token, &char_class_to_int]() noexcept {
-        const auto &token_str = token[char_class_to_int(CharClass::REGULAR)].c_str();
-        const auto  token_length = std::strlen(token_str);
-        const auto  previous_ch   = token_str[token_length - 1];
+        const auto &token_str    = token[char_class_to_int(CharClass::REGULAR)];
+        const auto  token_length = token_str.length();
+        if (token_length == 0) {
+            return true;
+        }
+        const auto  previous_ch = token_str[token_length - 1];
         auto        previous_bs   = (previous_ch == BSLASH);
         if (token_length >= 2) {
             const auto prev_previous_ch = token_str[token_length - 2];
@@ -208,9 +211,9 @@ Generator<TokenizerReturnType> tokenizer(std::basic_istream<char> &stream, bool 
                     line_numbers.end_line = line_numbers.start_line;
                     line_numbers.end_col  = line_numbers.start_col;
                 }
-                for (const auto &elem :
+                for (auto &elem :
                      split_by_new_line(token[char_class_to_int(CharClass::WHITESPACE)], start_line, start_column)) {
-                    co_yield { elem };
+                    co_yield std::move(elem);
                 }
             } else if (current == CharClass::REGULAR) {
                 co_yield { Token(TokenClass::REGULAR, line_numbers, token[char_class_to_int(current)]) };
@@ -231,10 +234,10 @@ Generator<TokenizerReturnType> tokenizer(std::basic_istream<char> &stream, bool 
         } else if (comment_state == CommentStateType::MAY_CLOSE) {
             if (ch == SLASH) {
                 token[char_class_to_int(CharClass::REGULAR)].push_back(ch);
-                for (const auto &elem : split_multi_line_comment(
+                for (auto &elem : split_multi_line_comment(
                          token[char_class_to_int(CharClass::REGULAR)], start_line, start_column, line, column - 1
                      )) {
-                    co_yield { elem };
+                    co_yield std::move(elem);
                 }
                 token[char_class_to_int(CharClass::REGULAR)].clear();
                 comment_state = CommentStateType::IDLE;
@@ -300,9 +303,9 @@ Generator<TokenizerReturnType> tokenizer(std::basic_istream<char> &stream, bool 
                     if (token[char_class_to_int(CharClass::WHITESPACE)].length()) {
                         if (!supress_whitespace) {
                             LineNumbers line_numbers{ start_line, start_column, line, column - 1 };
-                            for (const auto &elem :
+                            for (auto &elem :
                                  split_by_new_line(token[char_class_to_int(CharClass::WHITESPACE)], start_line, start_column)) {
-                                co_yield { elem };
+                                co_yield std::move(elem);
                             }
                         }
                         token[char_class_to_int(CharClass::WHITESPACE)].clear();
@@ -318,9 +321,9 @@ Generator<TokenizerReturnType> tokenizer(std::basic_istream<char> &stream, bool 
                             } else {
                                 line_numbers = { start_line, start_column, line, column - 1 };
                             }
-                            for (const auto &elem :
+                            for (auto &elem :
                                  split_by_new_line(token[char_class_to_int(CharClass::WHITESPACE)], start_line, start_column)) {
-                                co_yield { elem };
+                                co_yield std::move(elem);
                             }
                         }
                         token[char_class_to_int(CharClass::WHITESPACE)].clear();
@@ -355,9 +358,9 @@ Generator<TokenizerReturnType> tokenizer(std::basic_istream<char> &stream, bool 
             if (comment_state == CommentStateType::SINGLE_LINE) {
                 comment_state = CommentStateType::IDLE;
 
-                for (const auto &elem :
+                for (auto &elem :
                      split_single_line_comment(token[char_class_to_int(CharClass::REGULAR)], start_line, start_column)) {
-                    co_yield { elem };
+                    co_yield std::move(elem);
                 }
                 token[char_class_to_int(CharClass::REGULAR)].clear();
             }

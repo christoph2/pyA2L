@@ -17,12 +17,12 @@ def get_version():
     import re
     from pathlib import Path
 
-    VERSION = re.compile(r'version\s*=\s*"(?P<version>\d+\.\d+(\.\d+)?)\s*"', re.M)
+    VERSION = re.compile(r'version\s*=\s*"(?P<version>\d+\.\d+(\.\d+)?)\s*"', re.MULTILINE)
 
     try:
         cfg = Path(r"../pyproject.toml")
         data = cfg.open().read()
-    except Exception:
+    except Exception:  # noqa: BLE001 - fall back when pyproject.toml cannot be read
         return "0.1"
     else:
         match = VERSION.search(data)
@@ -133,7 +133,7 @@ htmlhelp_basename = "pyA2Ldoc"
 
 # -- Options for LaTeX output ------------------------------------------------
 
-latex_elements = {
+latex_elements: dict[str, str] = {
     # The paper size ('letterpaper' or 'a4paper').
     #
     # 'papersize': 'letterpaper',

@@ -29,9 +29,8 @@ import enum
 from collections import Counter, namedtuple
 from logging import getLogger
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.api.inspect import ModCommon, ModPar
-
 
 # *** Validator generated no diagnostic messages ***
 
@@ -96,7 +95,6 @@ _CM_NEEDS_FORMULA = frozenset({"FORM"})
 
 
 def names(objs):
-    """ """
     return [o.name for o in objs]
 
 
@@ -117,6 +115,7 @@ class Validator:
         """Run validation and return an iterable of diagnostics (Message)."""
         # reset previous diagnostics for repeated runs
         self._diagnostics = []
+        self._identifier = {}
         self.check_top_level_structure()
         self._traverse_db()
         return tuple(self.diagnostics)
@@ -155,7 +154,7 @@ class Validator:
     def _validate_mod_common(self, module):
         if module.mod_common is None:
             return
-        mod_common = ModCommon(self.session, module.name)
+        mod_common = ModCommon(self.session, module_name=module.name)
         if mod_common.byteOrder is None:
             self.emit_diagnostic(
                 Level.WARNING,
@@ -183,9 +182,9 @@ class Validator:
             )
 
     def _validate_mod_par(self, module):
-        if not ModPar.exists(self.session, module.name):
+        if not ModPar.exists(self.session, module_name=module.name):
             return
-        mod_par = ModPar(self.session, module.name)
+        mod_par = ModPar(self.session, module_name=module.name)
         if mod_par.epk is None:
             self.emit_diagnostic(
                 Level.WARNING,

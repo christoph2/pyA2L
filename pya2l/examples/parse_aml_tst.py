@@ -5,8 +5,7 @@ import typing
 from dataclasses import dataclass, field
 from pprint import pprint
 
-from pya2l import amlparser_ext as e
-
+from pya2l import amlparser_ext as e  # type: ignore[attr-defined]
 
 os.chdir(r"C:\csProjects\pyA2L\pya2l\examples")
 # sys.argv.append(r".\XCP_101.aml")
@@ -206,7 +205,7 @@ class TaggedUnionMember:
 @dataclass
 class TaggedUnion:
     name: str
-    members: list[typing.Any] = field(default_factory=[])
+    members: list[typing.Any] = field(default_factory=list)
     tags: dict[str, TaggedUnionMember] = field(default_factory=dict)
 
 
@@ -226,7 +225,7 @@ class TaggedStructDefinition:
 @dataclass
 class TaggedStruct:
     name: str
-    members: list[TaggedStructMember] = field(default_factory=[])
+    members: list[TaggedStructMember] = field(default_factory=list)
     tags: dict[str, TaggedStructDefinition] = field(default_factory=dict)
 
 
@@ -346,7 +345,7 @@ class TreeCreator:
     def do_tagged_struct_definition(self, node):
         content = node.content
         definition = content.get("DEFINITION")
-        multiple = True if content.get("MULTIPLE").content == 1 else False
+        multiple = content.get("MULTIPLE").content == 1
         if definition.aml_type == e.AmlType.BLOCK:
             tp = definition.content.get("TYPE")
             return TaggedStructDefinition(multiple, None, self.do_block(definition))
@@ -376,7 +375,8 @@ class TreeCreator:
         return Member(arr_spec, tp, blk)
 
 
-data = open(sys.argv[1], encoding="latin-1").read()
+with open(sys.argv[1], encoding="latin-1") as fh:
+    data = fh.read()
 res = e.parse_aml(data)
 
 tv = TreeCreator(e.unmarshal(res))

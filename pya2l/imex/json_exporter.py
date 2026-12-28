@@ -15,12 +15,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Sequence as SequenceABC
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import selectinload
 
-import pya2l.model as model
+from pya2l import model
 from pya2l.model import A2LDatabase
 
 
@@ -58,7 +58,7 @@ def safe_get(obj: Any, attr: str) -> Any:
     """Safe getattr with None fallback."""
     try:
         return getattr(obj, attr)
-    except Exception:
+    except Exception:  # noqa: BLE001 - arbitrary SQLAlchemy descriptor errors are treated as missing
         return None
 
 
@@ -70,7 +70,7 @@ def as_list(value: Any) -> list[Any]:
         return value
     try:
         return list(value)
-    except Exception:
+    except Exception:  # noqa: BLE001 - SQLAlchemy proxy collections may raise on iteration
         return [value]
 
 
@@ -101,7 +101,7 @@ def matrix_dim_to_list(matrix_dim_obj: Any) -> list[int] | None:
         return None
     try:
         return [int(x) for x in nums]
-    except Exception:
+    except Exception:  # noqa: BLE001 - fall back to materializing quirky proxy sequences
         return [int(x) for x in list(nums)]
 
 
@@ -851,7 +851,7 @@ def transformer_to_dict(tr: Any) -> dict[str, Any]:
 def _column_dict(obj: Any) -> dict[str, Any]:
     if obj is None or not hasattr(obj, "__table__"):
         return {}
-    cols = [c.name for c in getattr(obj, "__table__").columns if not c.name.endswith("_rid") and c.name not in ("rid",)]
+    cols = [c.name for c in obj.__table__.columns if not c.name.endswith("_rid") and c.name not in ("rid",)]
     return {col: safe_get(obj, col) for col in cols}
 
 
@@ -1067,7 +1067,7 @@ def project_to_dict(db: A2LDatabase, module_name: str | None = None) -> dict[str
         "if_data_raw": ifdata_raw_list(safe_get(proj, "if_data")),
         "if_data_parsed": ifdata_parsed_list(session, safe_get(proj, "if_data")),
     }
-    return to_json_serializable(out)
+    return cast(dict[str, Any], to_json_serializable(out))
 
 
 def parse_args(argv: list[str] | None = None) -> ExporterConfig:

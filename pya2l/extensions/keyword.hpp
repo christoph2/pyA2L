@@ -54,11 +54,11 @@ class Keyword {
         return m_keywords.contains(token);
     }
 
-    auto get(std::size_t token) const -> Keyword {
+    auto get(std::size_t token) const -> const Keyword& {
         return get(static_cast<A2LTokenType>(token));
     }
 
-    auto get(A2LTokenType token) const -> Keyword {
+    auto get(A2LTokenType token) const -> const Keyword& {
         return *(m_keywords.find(token)->second.get());
     }
 

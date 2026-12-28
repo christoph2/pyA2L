@@ -96,22 +96,22 @@ class TokenWriter {
     void operator<<(const Token &token) const {
 		// Note: strings are framed with " characters.
         if ((token.token_class() == TokenClass::REGULAR) || (token.token_class() == TokenClass::STRING)) {
-            if (token.token_class() == TokenClass::STRING) {
-				write_int(std::size(token.payload()) - 2);
-			} else {
-				write_int(std::size(token.payload()));
-			}
-            write_int(token.token_type());
-            write_int(token.line_numbers().start_line);
-            write_int(token.line_numbers().start_col);
-            write_int(token.line_numbers().end_line);
-            write_int(token.line_numbers().end_col);
-
-			if (token.token_class() == TokenClass::STRING) {
-				write_string(token.stripped_payload());
-			} else {
-				write_string(token.payload());
-			}
+            const bool is_string = token.token_class() == TokenClass::STRING;
+            const auto payload_len = is_string ? (std::size(token.payload()) - 2) : std::size(token.payload());
+            const std::uint64_t header[6] = {
+                static_cast<std::uint64_t>(payload_len),
+                static_cast<std::uint64_t>(token.token_type()),
+                static_cast<std::uint64_t>(token.line_numbers().start_line),
+                static_cast<std::uint64_t>(token.line_numbers().start_col),
+                static_cast<std::uint64_t>(token.line_numbers().end_line),
+                static_cast<std::uint64_t>(token.line_numbers().end_col),
+            };
+            m_outf.write(reinterpret_cast<const char*>(header), sizeof(header));
+            if (is_string) {
+                m_outf.write(token.payload().data() + 1, static_cast<std::streamsize>(payload_len));
+            } else {
+                write_string(token.payload());
+            }
         }
     }
 
@@ -253,7 +253,7 @@ class ANTLRToken /*: public antlr4::Token*/ {
         return m_token_type;
     }
 
-    std::string getText() const {
+    const std::string &getText() const {
         return m_payload;
     }
 
@@ -535,17 +535,24 @@ class TokenReader {
         }
     }
 
-    void add(const ANTLRToken &t) {
-        _tokens.push_back(t);
+    void add(ANTLRToken &&t) {
+        _tokens.push_back(std::move(t));
     }
 
     ANTLRToken fetch_next() const {
-        auto length     = read_int();
-        auto token_type = read_int();
-        auto start_line = read_int();
-        auto start_col  = read_int();
-        auto end_line   = read_int();
-        auto end_col    = read_int();
+        std::uint64_t header[6] = { 0, 0, 0, 0, 0, 0 };
+        std::size_t   nread     = ::fread(header, sizeof(std::uint64_t), 6, m_file);
+        if (nread != 6 && !::feof(m_file)) {
+            throw std::runtime_error(
+                "[ERROR (pya2l.TokenReader)]  Failed to read token header from '" + m_file_name + "'."
+            );
+        }
+        auto length     = static_cast<std::size_t>(header[0]);
+        auto token_type = static_cast<std::size_t>(header[1]);
+        auto start_line = static_cast<std::size_t>(header[2]);
+        auto start_col  = static_cast<std::size_t>(header[3]);
+        auto end_line   = static_cast<std::size_t>(header[4]);
+        auto end_col    = static_cast<std::size_t>(header[5]);
         auto data       = read_string(length);
 
         if (eof()) {
@@ -567,16 +574,16 @@ class TokenReader {
     }
 
     std::string read_string(std::size_t count) const {
-        std::vector<char> buf(count + 1);
-        std::size_t       nread = ::fread(buf.data(), 1, count, m_file);
-        if (nread != count && !::feof(m_file)) {
-            throw std::runtime_error(
-                "[ERROR (pya2l.TokenReader)]  Failed to read " + std::to_string(count) +
-                " bytes from '" + m_file_name + "'."
-            );
+        std::string result(count, '\0');
+        if (count > 0) {
+            std::size_t nread = ::fread(result.data(), 1, count, m_file);
+            if (nread != count && !::feof(m_file)) {
+                throw std::runtime_error(
+                    "[ERROR (pya2l.TokenReader)]  Failed to read " + std::to_string(count) +
+                    " bytes from '" + m_file_name + "'."
+                );
+            }
         }
-        buf[count] = '\x00';
-        std::string result{ buf.data() };
         return result;
     }
 

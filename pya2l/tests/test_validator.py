@@ -23,7 +23,7 @@ def _diag_codes(messages):
 def _safe_close(db):
     try:
         db.close()
-    except Exception:  # nosec B110
+    except Exception:  # noqa: BLE001, S110  # nosec B110 - best-effort close in test cleanup
         pass
     finally:
         gc.collect()

@@ -22,8 +22,11 @@ __copyright__ = """
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 """
 
+# ruff: noqa: RUF012 - keyword descriptor metadata intentionally uses shared mutable class attributes
+
 from collections import namedtuple
 from dataclasses import dataclass, field, make_dataclass
+from typing import ClassVar
 
 from pya2l.utils import SingletonBase
 
@@ -119,8 +122,8 @@ CompuTriplet = namedtuple("CompuTriplet", "valMin valMax outVal")
 
 
 class KeywordType(type):
-    classDict = {}
-    classes = set()
+    classDict: ClassVar[dict[str, type]] = {}
+    classes: ClassVar[set[str]] = set()
 
     def __new__(metacls, name, bases, namespace):
         newKlass = super(metacls, KeywordType).__new__(metacls, name, bases, namespace)
@@ -168,8 +171,8 @@ class Keyword(metaclass=KeywordType):
     block = False
     optional = True
     textNode = False
-    attrs = []
-    children = []
+    attrs: ClassVar[list] = []
+    children: ClassVar[list] = []
 
     @classmethod
     def attributeNames(cls):
@@ -2307,7 +2310,7 @@ class A2LElement:
 
     def __str__(self):
         result = []
-        result.append("%s {" % self.__class__.__name__)
+        result.append(f"{self.__class__.__name__} {{")
         for attr in self.attrs:
             value = getattr(self, attr)
             formatStr = '    %s = "%s";' if isinstance(value, str) else "    %s = %s;"

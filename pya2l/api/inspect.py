@@ -45,6 +45,7 @@ from functools import cached_property, reduce
 from operator import attrgetter, mul
 from typing import (
     Any,
+    ClassVar,
     Generic,
     TypeVar,
     Union,
@@ -53,8 +54,7 @@ from typing import (
 from sqlalchemy import not_
 from sqlalchemy.orm import object_session as _orm_object_session
 
-import pya2l.model as model
-from pya2l import exceptions
+from pya2l import exceptions, model
 from pya2l.functions import (
     Coeffs,
     CoeffsLinear,
@@ -67,7 +67,6 @@ from pya2l.functions import (
     RatFunc,
 )
 from pya2l.utils import SingletonBase, align_as, enum_from_str
-
 
 _logger = logging.getLogger(__name__)
 
@@ -238,7 +237,9 @@ ASAM_TYPE_RANGES = {
 }
 
 
-def cached_per_session(session: Any, key: str, factory: Callable[[], T]) -> T:
+def cached_per_session(  # noqa: UP047 - PEP 695 syntax requires Python 3.12; project supports 3.11
+    session: Any, key: str, factory: Callable[[], T]
+) -> T:
     """Cache a value within the SQLAlchemy session.info dictionary.
 
     If a value for the given key is already present in session.info, it is returned.
@@ -483,7 +484,7 @@ class Alignment:
     word: int
 
     # Mapping from ASAM data types to alignment type attributes
-    TYPE_MAP = {
+    TYPE_MAP: ClassVar[dict[str, str]] = {
         "BYTE": "byte",
         "UBYTE": "byte",
         "SBYTE": "byte",
@@ -674,8 +675,6 @@ class RecordLayoutDistOp(RecordLayoutBase):
     which defines how distance operations are stored in memory.
     """
 
-    pass
-
 
 @dataclass
 class RecordLayoutIdentification(RecordLayoutBase):
@@ -684,8 +683,6 @@ class RecordLayoutIdentification(RecordLayoutBase):
     This class represents the identification component in a record layout,
     which defines how identification data is stored in memory.
     """
-
-    pass
 
 
 @dataclass
@@ -696,8 +693,6 @@ class RecordLayoutNoAxisPts(RecordLayoutBase):
     which defines how the count of axis points is stored in memory.
     """
 
-    pass
-
 
 @dataclass
 class RecordLayoutNoRescale(RecordLayoutBase):
@@ -706,8 +701,6 @@ class RecordLayoutNoRescale(RecordLayoutBase):
     This class represents the number of rescale points component in a record layout,
     which defines how the count of rescale points is stored in memory.
     """
-
-    pass
 
 
 @dataclass
@@ -718,8 +711,6 @@ class RecordLayoutOffset(RecordLayoutBase):
     which defines how offset values are stored in memory.
     """
 
-    pass
-
 
 @dataclass
 class RecordLayoutReserved(RecordLayoutBase):
@@ -728,8 +719,6 @@ class RecordLayoutReserved(RecordLayoutBase):
     This class represents the reserved space component in a record layout,
     which defines areas of memory that are reserved for future use.
     """
-
-    pass
 
 
 @dataclass
@@ -740,8 +729,6 @@ class RecordLayoutRipAddr(RecordLayoutBase):
     in a record layout, which defines how RIP addresses are stored in memory.
     """
 
-    pass
-
 
 @dataclass
 class RecordLayoutSrcAddr(RecordLayoutBase):
@@ -751,8 +738,6 @@ class RecordLayoutSrcAddr(RecordLayoutBase):
     which defines how source addresses are stored in memory.
     """
 
-    pass
-
 
 @dataclass
 class RecordLayoutShiftOp(RecordLayoutBase):
@@ -761,8 +746,6 @@ class RecordLayoutShiftOp(RecordLayoutBase):
     This class represents the shift operation component in a record layout,
     which defines how shift operations are stored in memory.
     """
-
-    pass
 
 
 @dataclass
@@ -967,17 +950,16 @@ class MatrixDim:
             numbers = matrix_dim.numbers
             length = len(numbers)
 
-            if version is not None and version <= (1, 61):
+            if version is not None and version <= (1, 61) and length == 3:
                 # ASAM MCD-2 MC <= V1.6.1: always 3 dimensions given.
                 # To describe objects with less than 3 dimensions, not used dimensions are stated as '1'.
                 # E.g. MATRIX_DIM 4 2 1 describes a 2-dimensional object.
-                if length == 3:
-                    x, y, z = numbers[0], numbers[1], numbers[2]
-                    if z == 1:
-                        z = None
-                        if y == 1:
-                            y = None
-                    return cls(x=x, y=y, z=z)
+                x, y, z = numbers[0], numbers[1], numbers[2]
+                if z == 1:
+                    z = None
+                    if y == 1:
+                        y = None
+                return cls(x=x, y=y, z=z)
 
             # ASAM MCD-2 MC V1.7+: dimensions are optional.
             # E.g. MATRIX_DIM 4 2 1 describes a 3-dimensional object (z-dimension = 1).
@@ -1104,8 +1086,7 @@ class MaxRefresh:
 def _dissect_max_refresh(max_ref) -> MaxRefresh | None:
     if max_ref is not None:
         return MaxRefresh(max_ref.scalingUnit, max_ref.rate)
-    else:
-        None
+    return None
 
 
 @dataclass
@@ -1188,7 +1169,7 @@ def _dissect_bit_operation(bit_op) -> BitOperation | None:
             left = bit_op.left_shift.bitcount
         elif bit_op.right_shift is not None:
             right = bit_op.right_shift.bitcount
-        sign_extend = False if bit_op.sign_extend is None else True
+        sign_extend = bit_op.sign_extend is not None
         return BitOperation(left, right, sign_extend)
     else:
         return None
@@ -1223,7 +1204,7 @@ def all_axes_names() -> list[str]:
     List[str]
         List of axis names: ['x', 'y', 'z', '4', '5']
     """
-    return list("x y z 4 5".split())
+    return ["x", "y", "z", "4", "5"]
 
 
 def get_module(session: Any, module_name: str | None = None) -> model.Module | None:
@@ -1334,7 +1315,7 @@ def fnc_np_order(order: str | None) -> str | None:
         return None
 
 
-class FilteredList(Generic[_CachedT]):
+class FilteredList(Generic[_CachedT]):  # noqa: UP046 - PEP 695 syntax requires Python 3.12; project supports 3.11
     """A filtered list of objects from a database association.
 
     This class provides a way to filter and query objects from a database
@@ -1411,7 +1392,7 @@ class FilteredList(Generic[_CachedT]):
                             yield xn
                     except (AttributeError, ValueError) as e:
                         _logger.debug("Error getting %s instance: %r", self.klass.__name__, e)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - association access may raise arbitrary ORM errors
             _logger.debug("Error querying association: %r", e)
 
 
@@ -1439,9 +1420,12 @@ class CachedBase:
     meas = Measurement(session, "someMeasurement")      # Constructor directly called, no caching.
     """
 
-    _cache: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
-    _fallback_cache: dict[int, dict[tuple[str, str | None, tuple[Any, ...]], Any]] = {}
-    _strong_ref: collections.deque = collections.deque(maxlen=DB_CACHE_SIZE)
+    _cache: ClassVar[weakref.WeakKeyDictionary] = weakref.WeakKeyDictionary()
+    # Maps id(session) to (weakref or None, cache bucket) for sessions that
+    # cannot be used as WeakKeyDictionary keys.
+    _fallback_cache: ClassVar[dict[int, tuple[Any, dict[tuple[str, str | None, tuple[Any, ...]], Any]]]] = {}
+    _fallback_cache_limit: int = 64
+    _strong_ref: ClassVar[collections.deque] = collections.deque(maxlen=DB_CACHE_SIZE)
 
     @classmethod
     def _get_session_cache(cls, session: Any) -> dict[tuple[str, str | None, tuple[Any, ...]], Any]:
@@ -1458,16 +1442,34 @@ class CachedBase:
             cache = cls._cache.get(session)
         except TypeError:
             key = id(session)
-            cache = cls._fallback_cache.get(key)
-            if cache is None:
-                cache = {}
-                cls._fallback_cache[key] = cache
+            entry = cls._fallback_cache.get(key)
+            if entry is not None and (entry[0] is None or entry[0]() is session):
+                return entry[1]
+            cache = {}
+            try:
+                ref = weakref.ref(session, cls._make_fallback_cleanup(key))
+            except TypeError:
+                ref = None
+                if len(cls._fallback_cache) >= cls._fallback_cache_limit:
+                    cls._fallback_cache.pop(next(iter(cls._fallback_cache)))
+            cls._fallback_cache[key] = (ref, cache)
             return cache
 
         if cache is None:
             cache = {}
             cls._cache[session] = cache
         return cache
+
+    @classmethod
+    def _make_fallback_cleanup(cls, key: int):
+        """Drop the fallback cache bucket as soon as its session is collected."""
+
+        def cleanup(ref):
+            entry = cls._fallback_cache.get(key)
+            if entry is not None and entry[0] is ref:
+                cls._fallback_cache.pop(key, None)
+
+        return cleanup
 
     @classmethod
     def clear(cls) -> None:
@@ -1580,7 +1582,7 @@ class CachedBase:
                 inst = _create_inst()
                 cls._strong_ref.append(inst)
                 return inst
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - instance construction may raise arbitrary DB/validation errors
                 _logger.debug("%s.get(%r): %r", cls.__name__, name, e)
                 return None
 
@@ -1591,7 +1593,7 @@ class CachedBase:
                 inst = _create_inst()
                 cache[entry] = inst
                 cls._strong_ref.append(inst)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - instance construction may raise arbitrary DB/validation errors
                 _logger.debug("%s.get(%r): %r", cls.__name__, name, e)
                 return None
         return cache[entry]
@@ -1841,7 +1843,7 @@ class CompuTab(CachedBase):
             raise ValueError(f"COMPU_TAB {name!r} does not exist.")
         self.name = name if name is not None else self.compu_tab.name
         self.longIdentifier = self.compu_tab.longIdentifier
-        self.interpolation = True if self.compu_tab.conversionType == "TAB_INTP" else False
+        self.interpolation = self.compu_tab.conversionType == "TAB_INTP"
         self.default_value = self.compu_tab.default_value_numeric.display_value if self.compu_tab.default_value_numeric else None
         self.in_values = [x.inVal for x in self.compu_tab.pairs]
         self.out_values = [x.outVal for x in self.compu_tab.pairs]
@@ -1879,7 +1881,7 @@ class CompuTabVerb(CachedBase):
             raise ValueError(f"COMPU_VTAB {name!r} does not exist.")
         self.name = name if name is not None else self.compu_tab_verb.name
         self.longIdentifier = self.compu_tab_verb.longIdentifier
-        self.interpolation = True if self.compu_tab_verb.conversionType == "TAB_INTP" else False
+        self.interpolation = self.compu_tab_verb.conversionType == "TAB_INTP"
         self.default_value = self.compu_tab_verb.default_value.display_string if self.compu_tab_verb.default_value else None
         self.in_values = [x.inVal for x in self.compu_tab_verb.pairs]
         self.text_values = [x.outVal for x in self.compu_tab_verb.pairs]
@@ -2103,7 +2105,7 @@ class CompuMethod(CachedBase):
         else:
             raise ValueError(f"Unknown conversation type '{cm_type}'.")
 
-    def int_to_physical(self, i: int | float | Any) -> Any:
+    def int_to_physical(self, i: float | Any) -> Any:
         """Convert internal value to physical value.
 
         Parameters
@@ -2118,7 +2120,7 @@ class CompuMethod(CachedBase):
         """
         return self.evaluator.int_to_physical(i)
 
-    def physical_to_int(self, p: int | float | Any) -> Any:
+    def physical_to_int(self, p: float | Any) -> Any:
         """Convert physical value to internal value.
 
         Parameters
@@ -2362,15 +2364,7 @@ class ModPar(CachedBase):
     @staticmethod
     def _dissect_sysc(constants: list) -> dict:
         if constants is not None:
-            return _process_sys_consts(
-                list(
-                    (
-                        c.name,
-                        c.value,
-                    )
-                    for c in constants
-                )
-            )
+            return _process_sys_consts([(c.name, c.value) for c in constants])
         return []
 
     @staticmethod
@@ -2578,7 +2572,6 @@ class ModCommon(CachedBase):
 
 @dataclass
 class RecordLayout(CachedBase):
-    """"""
 
     layout: model.RecordLayout = field(repr=False)
     _mod_common: ModCommon = field(repr=False)
@@ -2590,7 +2583,6 @@ class RecordLayout(CachedBase):
     identification: RecordLayoutIdentification
     reserved: list[RecordLayoutReserved]
     staticAddressOffsets: bool
-    staticRecordLayout: bool
 
     def __init__(
         self, session, name: str | None = None, module_name: str | None = None, db_instance: model.RecordLayout | None = None
@@ -2650,7 +2642,7 @@ class RecordLayout(CachedBase):
         self.fncValues = self.create_fnc_values("-", self.layout.fnc_values)
         self.identification = self.create_identification("-", self.layout.identification)
         self.reserved = self.create_reserved("-", self.layout.reserved)
-        self.staticRecordLayout = False if self.layout.static_record_layout is None else True
+        self.staticRecordLayout = self.layout.static_record_layout is not None
         if self.fncValues.valid():
             elements.append(self.fncValues)
         if self.identification.valid():
@@ -2846,7 +2838,7 @@ def create_record_layout_components(parent) -> dict:
                 adjustable=adjustable,
             )
         elif "offset" in axis_components:
-            _offset = axis_components.get("offset")  # noqa: F841
+            _offset = axis_components.get("offset")
             dist_op = axis_components.get("dist_op")
             ## FIX_AXIS_PAR_DIST
             shift_op = axis_components.get("shift_op")
@@ -2883,7 +2875,7 @@ def create_record_layout_components(parent) -> dict:
             _logger.debug("unexpected axis_components: %r", axis_components)
             raise TypeError("???")
         result["axes"][axis_name] = axis_info
-    for ax in record_layout.axes.keys():
+    for ax in record_layout.axes:
         for key, value in record_layout.axes[ax].items():
             result["axes"][ax].elements[key] = value
             elements.append((key, value))
@@ -2925,7 +2917,6 @@ def create_record_layout_components(parent) -> dict:
 
 @dataclass
 class AxisPts(CachedBase):
-    """"""
 
     axis: model.AxisPts = field(repr=False)
     name: str
@@ -3053,7 +3044,6 @@ class AxisPts(CachedBase):
 
 @dataclass
 class AxisDescr(CachedBase):
-    """"""
 
     session: Any = field(repr=False)
     axis: Any = field(repr=False)
@@ -3723,7 +3713,7 @@ class Measurement(CachedBase):
         self.maxRefresh = _dissect_max_refresh(self.measurement.max_refresh)
         self.modelLink = self.measurement.model_link.name if self.measurement.model_link else None
         self.physUnit = self.measurement.phys_unit.unit if self.measurement.phys_unit else None
-        self.readWrite = False if self.measurement.read_write is None else True
+        self.readWrite = self.measurement.read_write is not None
         self.refMemorySegment = self.measurement.ref_memory_segment.name if self.measurement.ref_memory_segment else None
         self.symbolLink = _dissect_symbol_link(self.measurement.symbol_link)
         self.virtual = self.measurement.virtual.measuringChannel if self.measurement.virtual else []
@@ -3947,7 +3937,7 @@ class Group(CachedBase):
         self.name = self.group.groupName
         self.longIdentifier = self.group.groupLongIdentifier
         self.annotations = _annotations(session, self.group.annotation)
-        self.root = False if self.group.root is None else True
+        self.root = self.group.root is not None
         self.if_data = IfData(session.parse_ifdata(self.group.if_data), self.group.if_data)
         self.characteristics = (
             [get_characteristic_or_axispts(self.session, r, module_name) for r in self.group.ref_characteristic.identifier]
@@ -4241,7 +4231,7 @@ class Instance(CachedBase):
         self.maxRefresh = _dissect_max_refresh(self.instance.max_refresh)
         self.modelLink = self.instance.model_link.link if self.instance.model_link else None
         self.overwrite = create_overwrite(self.instance.overwrite)
-        self.readWrite = False if self.instance.read_write is None else True
+        self.readWrite = self.instance.read_write is not None
         self.symbolLink = _dissect_symbol_link(self.instance.symbol_link)
 
     def to_dict(self) -> dict:
@@ -4538,7 +4528,6 @@ class TypedefCharacteristic(CachedBase):
 
 @dataclass
 class Frame(CachedBase):
-    """"""
 
     session: Any = field(repr=False)
     frame: model.Frame = field(repr=False)
@@ -4744,7 +4733,6 @@ class UnitConversion:
 
 @dataclass
 class Unit(CachedBase):
-    """"""
 
     session: Any = field(repr=False)
     unit: model.Unit = field(repr=False)
@@ -4906,7 +4894,6 @@ class Transformer(CachedBase):
 
 @dataclass
 class UserRights(CachedBase):
-    """"""
 
     session: Any = field(repr=False)
     user_rights: model.UserRights = field(repr=False)
@@ -5042,7 +5029,6 @@ class Module(CachedBase):
 
 @dataclass
 class Project:
-    """"""
 
     session: Any = field(repr=False)
     project: model.Project = field(repr=False)

@@ -3,7 +3,7 @@ import gc
 import pytest
 
 import pya2l
-import pya2l.model as model
+from pya2l import model
 
 
 def test_open_existing_keeps_database_owner_alive(tmp_path, monkeypatch):

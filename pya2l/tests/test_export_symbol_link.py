@@ -1,8 +1,8 @@
 import io
 import logging
 
-import pya2l.imex.a2l_exporter as a2l_exporter
-import pya2l.model as model
+from pya2l import model
+from pya2l.imex import a2l_exporter
 from pya2l.model import A2LDatabase
 
 

@@ -26,12 +26,13 @@ __copyright__ = """
 
 import datetime
 import mmap
+import os
 import pickle  # nosec B403 — only deserializes blobs written by pya2l's own AML parser (never untrusted data)
 import re
 import sqlite3
 import warnings
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 from sqlalchemy import Column, ForeignKey, create_engine, event, orm, types
 from sqlalchemy import exc as sa_exc
@@ -42,7 +43,6 @@ from sqlalchemy.orm import as_declarative, backref, declared_attr, relationship
 
 from pya2l.model.mixins import AxisDescrMixIn, CompareByPositionMixIn
 from pya2l.utils import SingletonBase
-
 
 if TYPE_CHECKING:
     from pya2l.aml.ifdata_parser import SectionDiagnostics
@@ -182,7 +182,6 @@ class TriggerType(SingletonBase):
 
 
 class Parameter:
-    """"""
 
     def __init__(self, name, type_, multiple):
         self._name = name
@@ -213,7 +212,6 @@ class Parameter:
 
 
 class Element:
-    """"""
 
     def __init__(self, name, keyword_name, multiple):
         self._name = name
@@ -247,7 +245,7 @@ def calculateCacheSize(value: int) -> int:
     return -(value // PAGE_SIZE)
 
 
-REGEXER_CACHE = {}
+REGEXER_CACHE: dict[str, re.Pattern[str]] = {}
 
 
 def regexer(value: str, expr: str) -> bool:
@@ -277,11 +275,11 @@ class Base:
     rid = Column("rid", types.Integer, primary_key=True)
 
     @declared_attr
-    def __tablename__(self) -> str:
-        return self.__name__.lower()
+    def __tablename__(self) -> Any:
+        return getattr(self, "__name__").lower()  # noqa: B009 - class name is injected by the metaclass
 
     def __repr__(self) -> str:
-        columns = [c.name for c in self.__class__.__table__.c]
+        columns = [c.name for c in getattr(self.__class__, "__table__").c]  # noqa: B009 - table is injected by SQLAlchemy
         result = []
         for name, value in [(n, getattr(self, n)) for n in columns if not n.startswith("_")]:
             if isinstance(value, str):
@@ -362,7 +360,6 @@ def StdIdent(default=0, primary_key=False, unique=False, index=False):
 
 
 class ArComponent(Base):
-    """"""
 
     __tablename__ = "ar_component"
 
@@ -376,7 +373,6 @@ class ArComponent(Base):
 
 
 class ArPrototypeOf(Base):
-    """"""
 
     __tablename__ = "ar_prototype_of"
 
@@ -699,7 +695,6 @@ class MetaData(Base):
 
 
 class AlignmentByte(Base):
-    """"""
 
     __tablename__ = "alignment_byte"
 
@@ -719,7 +714,6 @@ class HasAlignmentBytes:
 
 
 class ErrorMask(Base):
-    """"""
 
     __tablename__ = "error_mask"
 
@@ -739,7 +733,6 @@ class HasErrorMasks:
 
 
 class AlignmentFloat16Ieee(Base):
-    """"""
 
     __tablename__ = "alignment_float16_ieee"
 
@@ -759,7 +752,6 @@ class HasAlignmentFloat16Ieees:
 
 
 class AlignmentFloat32Ieee(Base):
-    """"""
 
     __tablename__ = "alignment_float32_ieee"
 
@@ -779,7 +771,6 @@ class HasAlignmentFloat32Ieees:
 
 
 class AlignmentFloat64Ieee(Base):
-    """"""
 
     __tablename__ = "alignment_float64_ieee"
 
@@ -799,7 +790,6 @@ class HasAlignmentFloat64Ieees:
 
 
 class AlignmentInt64(Base):
-    """"""
 
     __tablename__ = "alignment_int64"
 
@@ -819,7 +809,6 @@ class HasAlignmentInt64s:
 
 
 class AlignmentLong(Base):
-    """"""
 
     __tablename__ = "alignment_long"
 
@@ -839,7 +828,6 @@ class HasAlignmentLongs:
 
 
 class AlignmentWord(Base):
-    """"""
 
     __tablename__ = "alignment_word"
 
@@ -864,11 +852,10 @@ class AnnotationAssociation(Base):
     position = StdLong()
 
     discriminator = Column(types.String)
-    __mapper_args__ = {"polymorphic_on": discriminator}
+    __mapper_args__ = {"polymorphic_on": discriminator}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
 
 
 class Annotation(Base):
-    """"""
 
     _association_id = Column(types.Integer, ForeignKey("annotation_association.rid"))
     association = relationship("AnnotationAssociation", backref="annotation", uselist=True)
@@ -887,7 +874,6 @@ class Annotation(Base):
 
 
 class AnnotationLabel(Base):
-    """"""
 
     __tablename__ = "annotation_label"
 
@@ -901,7 +887,6 @@ class AnnotationLabel(Base):
 
 
 class AnnotationOrigin(Base):
-    """"""
 
     __tablename__ = "annotation_origin"
 
@@ -915,7 +900,6 @@ class AnnotationOrigin(Base):
 
 
 class AnnotationText(Base):
-    """"""
 
     __tablename__ = "annotation_text"
     _text = relationship("AnnotationTextValues", backref="parent", collection_class=ordering_list("position"))
@@ -939,12 +923,12 @@ class HasAnnotations:
         discriminator = name.lower()
 
         assoc_cls = type(
-            "%sAnnotationAssociation" % name,
+            f"{name}AnnotationAssociation",
             (AnnotationAssociation,),
-            dict(
-                __tablename__=None,
-                __mapper_args__={"polymorphic_identity": discriminator},
-            ),
+            {
+                "__tablename__": None,
+                "__mapper_args__": {"polymorphic_identity": discriminator},
+            },
         )
 
         self.annotation = association_proxy(
@@ -956,7 +940,6 @@ class HasAnnotations:
 
 
 class BitMask(Base):
-    """"""
 
     __tablename__ = "bit_mask"
 
@@ -976,7 +959,6 @@ class HasBitMasks:
 
 
 class BitOperation(Base):
-    """"""
 
     __tablename__ = "bit_operation"
 
@@ -1003,7 +985,6 @@ class HasBitOperations:
 
 
 class LeftShift(Base):
-    """"""
 
     __tablename__ = "left_shift"
 
@@ -1017,7 +998,6 @@ class LeftShift(Base):
 
 
 class RightShift(Base):
-    """"""
 
     __tablename__ = "right_shift"
 
@@ -1031,7 +1011,6 @@ class RightShift(Base):
 
 
 class SignExtend(Base):
-    """"""
 
     __tablename__ = "sign_extend"
 
@@ -1043,7 +1022,6 @@ class SignExtend(Base):
 
 
 class ByteOrder(Base):
-    """"""
 
     __tablename__ = "byte_order"
 
@@ -1063,7 +1041,6 @@ class HasByteOrders:
 
 
 class CalibrationAccess(Base):
-    """"""
 
     __tablename__ = "calibration_access"
 
@@ -1093,7 +1070,6 @@ class HasConsistentExchanges:
 
 
 class DefaultValue(Base):
-    """"""
 
     __tablename__ = "default_value"
 
@@ -1113,7 +1089,6 @@ class HasDefaultValues:
 
 
 class Deposit(Base):
-    """"""
 
     __tablename__ = "deposit"
 
@@ -1143,7 +1118,6 @@ class HasDiscretes:
 
 
 class DisplayIdentifier(Base):
-    """"""
 
     __tablename__ = "display_identifier"
 
@@ -1163,7 +1137,6 @@ class HasDisplayIdentifiers:
 
 
 class EcuAddressExtension(Base):
-    """"""
 
     __tablename__ = "ecu_address_extension"
 
@@ -1183,7 +1156,6 @@ class HasEcuAddressExtensions:
 
 
 class ExtendedLimits(Base):
-    """"""
 
     __tablename__ = "extended_limits"
 
@@ -1207,7 +1179,6 @@ class HasExtendedLimits:
 
 
 class AddressType(Base):
-    """"""
 
     __tablename__ = "address_type"
 
@@ -1227,7 +1198,6 @@ class HasAddressTypes:
 
 
 class Encoding(Base):
-    """"""
 
     __tablename__ = "encoding"
 
@@ -1248,7 +1218,6 @@ class HasEncodings:
 
 
 class Format(Base):
-    """"""
 
     __tablename__ = "format"
 
@@ -1268,7 +1237,6 @@ class HasFormats:
 
 
 class FunctionList(Base):
-    """"""
 
     __tablename__ = "function_list"
 
@@ -1304,11 +1272,10 @@ class IfDataAssociation(Base):
     position = StdLong()
 
     discriminator = Column(types.String)
-    __mapper_args__ = {"polymorphic_on": discriminator}
+    __mapper_args__ = {"polymorphic_on": discriminator}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
 
 
 class IfData(Base):
-    """"""
 
     _association_id = Column(types.Integer, ForeignKey("if_data_association.rid"))
     association = relationship("IfDataAssociation", backref="if_data", uselist=True)
@@ -1344,12 +1311,12 @@ class HasIfDatas:
         discriminator = name.lower()
 
         assoc_cls = type(
-            "%sIfDataAssociation" % name,
+            f"{name}IfDataAssociation",
             (IfDataAssociation,),
-            dict(
-                __tablename__=None,
-                __mapper_args__={"polymorphic_identity": discriminator},
-            ),
+            {
+                "__tablename__": None,
+                "__mapper_args__": {"polymorphic_identity": discriminator},
+            },
         )
 
         self.if_data = association_proxy(
@@ -1361,7 +1328,6 @@ class HasIfDatas:
 
 
 class Layout(Base):
-    """"""
 
     __tablename__ = "layout"
 
@@ -1392,7 +1358,6 @@ class MatrixDimNumbers(Base, CompareByPositionMixIn):
 
 
 class MatrixDim(Base):
-    """"""
 
     __tablename__ = "matrix_dim"
 
@@ -1414,7 +1379,6 @@ class HasMatrixDims:
 
 
 class Number(Base):
-    """"""
 
     __tablename__ = "number"
 
@@ -1434,7 +1398,6 @@ class HasNumbers:
 
 
 class MaxRefresh(Base):
-    """"""
 
     __tablename__ = "max_refresh"
 
@@ -1458,7 +1421,6 @@ class HasMaxRefreshs:
 
 
 class ModelLink(Base):
-    """"""
 
     __tablename__ = "model_link"
 
@@ -1478,7 +1440,6 @@ class HasModelLinks:
 
 
 class Monotony(Base):
-    """"""
 
     __tablename__ = "monotony"
 
@@ -1498,7 +1459,6 @@ class HasMonotonys:
 
 
 class PhysUnit(Base):
-    """"""
 
     __tablename__ = "phys_unit"
 
@@ -1559,7 +1519,6 @@ class HasStaticAddressOffsets:
 
 
 class TransformerInObjects(Base):
-    """"""
 
     __tablename__ = "transformer_in_objects"
 
@@ -1580,7 +1539,6 @@ class HasTransformerInObjects:
 
 
 class TransformerOutObjects(Base):
-    """"""
 
     __tablename__ = "transformer_out_objects"
 
@@ -1601,7 +1559,6 @@ class HasTransformerOutObjects:
 
 
 class RefCharacteristic(Base):
-    """"""
 
     __tablename__ = "ref_characteristic"
 
@@ -1622,7 +1579,6 @@ class HasRefCharacteristics:
 
 
 class RefMemorySegment(Base):
-    """"""
 
     __tablename__ = "ref_memory_segment"
 
@@ -1642,7 +1598,6 @@ class HasRefMemorySegments:
 
 
 class RefUnit(Base):
-    """"""
 
     __tablename__ = "ref_unit"
 
@@ -1662,7 +1617,6 @@ class HasRefUnits:
 
 
 class StepSize(Base):
-    """"""
 
     __tablename__ = "step_size"
 
@@ -1682,7 +1636,6 @@ class HasStepSizes:
 
 
 class SymbolLink(Base):
-    """"""
 
     __tablename__ = "symbol_link"
 
@@ -1706,7 +1659,6 @@ class HasSymbolLinks:
 
 
 class Version(Base):
-    """"""
 
     __tablename__ = "version"
 
@@ -1726,7 +1678,6 @@ class HasVersions:
 
 
 class Asap2Version(Base):
-    """"""
 
     __tablename__ = "asap2_version"
 
@@ -1743,7 +1694,6 @@ class Asap2Version(Base):
 
 
 class A2mlVersion(Base):
-    """"""
 
     __tablename__ = "a2ml_version"
 
@@ -1760,7 +1710,6 @@ class A2mlVersion(Base):
 
 
 class Project(Base):
-    """"""
 
     __tablename__ = "project"
 
@@ -1782,7 +1731,6 @@ class Project(Base):
 
 
 class Header(Base, HasVersions):
-    """"""
 
     __tablename__ = "header"
 
@@ -1800,7 +1748,6 @@ class Header(Base, HasVersions):
 
 
 class ProjectNo(Base):
-    """"""
 
     __tablename__ = "project_no"
 
@@ -1814,7 +1761,6 @@ class ProjectNo(Base):
 
 
 class Module(Base, HasIfDatas):
-    """"""
 
     __tablename__ = "module"
 
@@ -1885,7 +1831,6 @@ class Module(Base, HasIfDatas):
 
 
 class A2ml(Base):
-    """"""
 
     __tablename__ = "a2ml"
 
@@ -1918,7 +1863,6 @@ class AxisPts(
     HasStepSizes,
     HasSymbolLinks,
 ):
-    """"""
 
     __tablename__ = "axis_pts"
 
@@ -2005,7 +1949,6 @@ class Characteristic(
     HasStepSizes,
     HasSymbolLinks,
 ):
-    """"""
 
     __tablename__ = "characteristic"
 
@@ -2090,7 +2033,6 @@ class AxisDescr(
     HasReadOnlys,
     HasStepSizes,
 ):
-    """"""
 
     __tablename__ = "axis_descr"
 
@@ -2156,7 +2098,6 @@ class Blob(
     HasModelLinks,
     HasSymbolLinks,
 ):
-    """"""
 
     __tablename__ = "blob"
 
@@ -2192,7 +2133,6 @@ class Blob(
 
 
 class AxisPtsRef(Base):
-    """"""
 
     __tablename__ = "axis_pts_ref"
 
@@ -2206,7 +2146,6 @@ class AxisPtsRef(Base):
 
 
 class CurveAxisRef(Base):
-    """"""
 
     __tablename__ = "curve_axis_ref"
 
@@ -2220,7 +2159,6 @@ class CurveAxisRef(Base):
 
 
 class FixAxisPar(Base):
-    """"""
 
     __tablename__ = "fix_axis_par"
 
@@ -2242,7 +2180,6 @@ class FixAxisPar(Base):
 
 
 class FixAxisParDist(Base):
-    """"""
 
     __tablename__ = "fix_axis_par_dist"
 
@@ -2264,7 +2201,6 @@ class FixAxisParDist(Base):
 
 
 class FixAxisParList(Base):
-    """"""
 
     __tablename__ = "fix_axis_par_list"
     _axisPts_Value = relationship("FixAxisParListValues", backref="parent", collection_class=ordering_list("position"))
@@ -2278,7 +2214,6 @@ class FixAxisParList(Base):
 
 
 class MaxGrad(Base):
-    """"""
 
     __tablename__ = "max_grad"
 
@@ -2292,7 +2227,6 @@ class MaxGrad(Base):
 
 
 class ComparisonQuantity(Base):
-    """"""
 
     __tablename__ = "comparison_quantity"
 
@@ -2306,7 +2240,6 @@ class ComparisonQuantity(Base):
 
 
 class DependentCharacteristic(Base):
-    """"""
 
     __tablename__ = "dependent_characteristic"
 
@@ -2328,7 +2261,6 @@ class DependentCharacteristic(Base):
 
 
 class MapList(Base):
-    """"""
 
     __tablename__ = "map_list"
 
@@ -2343,7 +2275,6 @@ class MapList(Base):
 
 
 class VirtualCharacteristic(Base):
-    """"""
 
     __tablename__ = "virtual_characteristic"
 
@@ -2365,7 +2296,6 @@ class VirtualCharacteristic(Base):
 
 
 class CompuMethod(Base, HasRefUnits):
-    """"""
 
     __tablename__ = "compu_method"
 
@@ -2405,7 +2335,6 @@ class CompuMethod(Base, HasRefUnits):
 
 
 class Coeffs(Base):
-    """"""
 
     __tablename__ = "coeffs"
 
@@ -2436,7 +2365,6 @@ class Coeffs(Base):
 
 
 class CoeffsLinear(Base):
-    """"""
 
     __tablename__ = "coeffs_linear"
 
@@ -2455,7 +2383,6 @@ class CoeffsLinear(Base):
 
 
 class CompuTabRef(Base):
-    """"""
 
     __tablename__ = "compu_tab_ref"
 
@@ -2469,7 +2396,6 @@ class CompuTabRef(Base):
 
 
 class Formula(Base):
-    """"""
 
     __tablename__ = "formula"
 
@@ -2484,7 +2410,6 @@ class Formula(Base):
 
 
 class FormulaInv(Base):
-    """"""
 
     __tablename__ = "formula_inv"
 
@@ -2498,7 +2423,6 @@ class FormulaInv(Base):
 
 
 class StatusStringRef(Base):
-    """"""
 
     __tablename__ = "status_string_ref"
 
@@ -2512,7 +2436,6 @@ class StatusStringRef(Base):
 
 
 class CompuTab(Base, HasDefaultValues):
-    """"""
 
     __tablename__ = "compu_tab"
 
@@ -2542,7 +2465,6 @@ class CompuTab(Base, HasDefaultValues):
 
 
 class DefaultValueNumeric(Base):
-    """"""
 
     __tablename__ = "default_value_numeric"
 
@@ -2556,7 +2478,6 @@ class DefaultValueNumeric(Base):
 
 
 class CompuVtab(Base, HasDefaultValues):
-    """"""
 
     __tablename__ = "compu_vtab"
 
@@ -2582,7 +2503,6 @@ class CompuVtab(Base, HasDefaultValues):
 
 
 class CompuVtabRange(Base, HasDefaultValues):
-    """"""
 
     __tablename__ = "compu_vtab_range"
 
@@ -2605,7 +2525,6 @@ class CompuVtabRange(Base, HasDefaultValues):
 
 
 class Frame(Base, HasIfDatas):
-    """"""
 
     __tablename__ = "frame"
 
@@ -2634,7 +2553,6 @@ class Frame(Base, HasIfDatas):
 
 
 class FrameMeasurement(Base):
-    """"""
 
     __tablename__ = "frame_measurement"
 
@@ -2649,7 +2567,6 @@ class FrameMeasurement(Base):
 
 
 class Function(Base, HasAnnotations, HasIfDatas, HasRefCharacteristics):
-    """"""
 
     __tablename__ = "function"
 
@@ -2686,7 +2603,6 @@ class Function(Base, HasAnnotations, HasIfDatas, HasRefCharacteristics):
 
 
 class DefCharacteristic(Base):
-    """"""
 
     __tablename__ = "def_characteristic"
 
@@ -2701,7 +2617,6 @@ class DefCharacteristic(Base):
 
 
 class FunctionVersion(Base):
-    """"""
 
     __tablename__ = "function_version"
 
@@ -2715,7 +2630,6 @@ class FunctionVersion(Base):
 
 
 class InMeasurement(Base):
-    """"""
 
     __tablename__ = "in_measurement"
 
@@ -2730,7 +2644,6 @@ class InMeasurement(Base):
 
 
 class LocMeasurement(Base):
-    """"""
 
     __tablename__ = "loc_measurement"
 
@@ -2745,7 +2658,6 @@ class LocMeasurement(Base):
 
 
 class OutMeasurement(Base):
-    """"""
 
     __tablename__ = "out_measurement"
 
@@ -2760,7 +2672,6 @@ class OutMeasurement(Base):
 
 
 class SubFunction(Base):
-    """"""
 
     __tablename__ = "sub_function"
 
@@ -2775,7 +2686,6 @@ class SubFunction(Base):
 
 
 class Group(Base, HasAnnotations, HasFunctionLists, HasIfDatas, HasRefCharacteristics):
-    """"""
 
     __tablename__ = "group"
 
@@ -2805,7 +2715,6 @@ class Group(Base, HasAnnotations, HasFunctionLists, HasIfDatas, HasRefCharacteri
 
 
 class RefMeasurement(Base):
-    """"""
 
     __tablename__ = "ref_measurement"
 
@@ -2820,7 +2729,6 @@ class RefMeasurement(Base):
 
 
 class Root(Base):
-    """"""
 
     __tablename__ = "root"
 
@@ -2832,7 +2740,6 @@ class Root(Base):
 
 
 class SubGroup(Base):
-    """"""
 
     __tablename__ = "sub_group"
 
@@ -2861,7 +2768,6 @@ class Instance(
     HasReadWrites,
     HasSymbolLinks,
 ):
-    """"""
 
     __tablename__ = "instance"
 
@@ -2929,7 +2835,6 @@ class Overwrite(Base, HasExtendedLimits, HasFormats, HasMonotonys, HasPhysUnits)
 
 
 class InputQuantity(Base):
-    """"""
 
     __tablename__ = "input_quantity"
 
@@ -2943,7 +2848,6 @@ class InputQuantity(Base):
 
 
 class Conversion(Base):
-    """"""
 
     __tablename__ = "conversion"
 
@@ -2957,7 +2861,6 @@ class Conversion(Base):
 
 
 class Limits(Base):
-    """"""
 
     __tablename__ = "limits"
 
@@ -2997,7 +2900,6 @@ class Measurement(
     HasRefMemorySegments,
     HasSymbolLinks,
 ):
-    """"""
 
     __tablename__ = "measurement"
 
@@ -3061,7 +2963,6 @@ class Measurement(
 
 
 class ArraySize(Base):
-    """"""
 
     __tablename__ = "array_size"
 
@@ -3075,7 +2976,6 @@ class ArraySize(Base):
 
 
 class EcuAddress(Base):
-    """"""
 
     __tablename__ = "ecu_address"
 
@@ -3089,7 +2989,6 @@ class EcuAddress(Base):
 
 
 class Virtual(Base):
-    """"""
 
     __tablename__ = "virtual"
     _measuringChannel = relationship("VirtualMeasuringChannels", backref="parent", collection_class=ordering_list("position"))
@@ -3114,7 +3013,6 @@ class ModCommon(
     HasByteOrders,
     HasDeposits,
 ):
-    """"""
 
     __tablename__ = "mod_common"
 
@@ -3142,7 +3040,6 @@ class ModCommon(
 
 
 class DataSize(Base):
-    """"""
 
     __tablename__ = "data_size"
 
@@ -3156,7 +3053,6 @@ class DataSize(Base):
 
 
 class SRecLayout(Base):
-    """"""
 
     __tablename__ = "s_rec_layout"
 
@@ -3170,7 +3066,6 @@ class SRecLayout(Base):
 
 
 class ModPar(Base, HasVersions):
-    """"""
 
     __tablename__ = "mod_par"
 
@@ -3216,7 +3111,6 @@ class ModPar(Base, HasVersions):
 
 
 class AddrEpk(Base):
-    """"""
 
     __tablename__ = "addr_epk"
 
@@ -3230,7 +3124,6 @@ class AddrEpk(Base):
 
 
 class CalibrationMethod(Base):
-    """"""
 
     __tablename__ = "calibration_method"
 
@@ -3250,7 +3143,6 @@ class CalibrationMethod(Base):
 
 
 class CalibrationHandle(Base):
-    """"""
 
     __tablename__ = "calibration_handle"
     _handle = relationship("CalHandles", backref="parent")
@@ -3265,7 +3157,6 @@ class CalibrationHandle(Base):
 
 
 class CalibrationHandleText(Base):
-    """"""
 
     __tablename__ = "calibration_handle_text"
 
@@ -3279,7 +3170,6 @@ class CalibrationHandleText(Base):
 
 
 class CpuType(Base):
-    """"""
 
     __tablename__ = "cpu_type"
 
@@ -3293,7 +3183,6 @@ class CpuType(Base):
 
 
 class SymbolTypeLink(Base):
-    """"""
 
     __tablename__ = "symbol_type_link"
 
@@ -3314,7 +3203,6 @@ class HasSymbolTypeLink:
 
 
 class Customer(Base):
-    """"""
 
     __tablename__ = "customer"
 
@@ -3328,7 +3216,6 @@ class Customer(Base):
 
 
 class CustomerNo(Base):
-    """"""
 
     __tablename__ = "customer_no"
 
@@ -3342,7 +3229,6 @@ class CustomerNo(Base):
 
 
 class Ecu(Base):
-    """"""
 
     __tablename__ = "ecu"
 
@@ -3356,7 +3242,6 @@ class Ecu(Base):
 
 
 class EcuCalibrationOffset(Base):
-    """"""
 
     __tablename__ = "ecu_calibration_offset"
 
@@ -3370,7 +3255,6 @@ class EcuCalibrationOffset(Base):
 
 
 class Epk(Base):
-    """"""
 
     __tablename__ = "epk"
 
@@ -3384,7 +3268,6 @@ class Epk(Base):
 
 
 class MemoryLayout(Base, HasIfDatas):
-    """"""
 
     __tablename__ = "memory_layout"
 
@@ -3421,7 +3304,6 @@ class MemoryLayout(Base, HasIfDatas):
 
 
 class MemorySegment(Base, HasIfDatas):
-    """"""
 
     __tablename__ = "memory_segment"
 
@@ -3470,7 +3352,6 @@ class MemorySegment(Base, HasIfDatas):
 
 
 class NoOfInterfaces(Base):
-    """"""
 
     __tablename__ = "no_of_interfaces"
 
@@ -3484,7 +3365,6 @@ class NoOfInterfaces(Base):
 
 
 class PhoneNo(Base):
-    """"""
 
     __tablename__ = "phone_no"
 
@@ -3498,7 +3378,6 @@ class PhoneNo(Base):
 
 
 class Supplier(Base):
-    """"""
 
     __tablename__ = "supplier"
 
@@ -3512,7 +3391,6 @@ class Supplier(Base):
 
 
 class SystemConstant(Base):
-    """"""
 
     __tablename__ = "system_constant"
 
@@ -3531,7 +3409,6 @@ class SystemConstant(Base):
 
 
 class User(Base):
-    """"""
 
     __tablename__ = "user"
 
@@ -3556,7 +3433,6 @@ class RecordLayout(
     HasStaticAddressOffsets,
     HasStaticRecordLayouts,
 ):
-    """"""
 
     __tablename__ = "record_layout"
 
@@ -3688,7 +3564,6 @@ class RecordLayout(
 
 
 class AxisPtsX(Base):
-    """"""
 
     __tablename__ = "axis_pts_x"
 
@@ -3713,7 +3588,6 @@ class AxisPtsX(Base):
 
 
 class AxisPtsY(Base):
-    """"""
 
     __tablename__ = "axis_pts_y"
 
@@ -3738,7 +3612,6 @@ class AxisPtsY(Base):
 
 
 class AxisPtsZ(Base):
-    """"""
 
     __tablename__ = "axis_pts_z"
 
@@ -3763,7 +3636,6 @@ class AxisPtsZ(Base):
 
 
 class AxisPts4(Base):
-    """"""
 
     __tablename__ = "axis_pts_4"
 
@@ -3788,7 +3660,6 @@ class AxisPts4(Base):
 
 
 class AxisPts5(Base):
-    """"""
 
     __tablename__ = "axis_pts_5"
 
@@ -3813,7 +3684,6 @@ class AxisPts5(Base):
 
 
 class AxisRescaleX(Base):
-    """"""
 
     __tablename__ = "axis_rescale_x"
 
@@ -3841,7 +3711,6 @@ class AxisRescaleX(Base):
 
 
 class AxisRescaleY(Base):
-    """"""
 
     __tablename__ = "axis_rescale_y"
 
@@ -3869,7 +3738,6 @@ class AxisRescaleY(Base):
 
 
 class AxisRescaleZ(Base):
-    """"""
 
     __tablename__ = "axis_rescale_z"
 
@@ -3897,7 +3765,6 @@ class AxisRescaleZ(Base):
 
 
 class AxisRescale4(Base):
-    """"""
 
     __tablename__ = "axis_rescale_4"
 
@@ -3925,7 +3792,6 @@ class AxisRescale4(Base):
 
 
 class AxisRescale5(Base):
-    """"""
 
     __tablename__ = "axis_rescale_5"
 
@@ -3953,7 +3819,6 @@ class AxisRescale5(Base):
 
 
 class DistOpX(Base):
-    """"""
 
     __tablename__ = "dist_op_x"
 
@@ -3972,7 +3837,6 @@ class DistOpX(Base):
 
 
 class DistOpY(Base):
-    """"""
 
     __tablename__ = "dist_op_y"
 
@@ -3991,7 +3855,6 @@ class DistOpY(Base):
 
 
 class DistOpZ(Base):
-    """"""
 
     __tablename__ = "dist_op_z"
 
@@ -4010,7 +3873,6 @@ class DistOpZ(Base):
 
 
 class DistOp4(Base):
-    """"""
 
     __tablename__ = "dist_op_4"
 
@@ -4029,7 +3891,6 @@ class DistOp4(Base):
 
 
 class DistOp5(Base):
-    """"""
 
     __tablename__ = "dist_op_5"
 
@@ -4048,7 +3909,6 @@ class DistOp5(Base):
 
 
 class FixNoAxisPtsX(Base):
-    """"""
 
     __tablename__ = "fix_no_axis_pts_x"
 
@@ -4062,7 +3922,6 @@ class FixNoAxisPtsX(Base):
 
 
 class FixNoAxisPtsY(Base):
-    """"""
 
     __tablename__ = "fix_no_axis_pts_y"
 
@@ -4076,7 +3935,6 @@ class FixNoAxisPtsY(Base):
 
 
 class FixNoAxisPtsZ(Base):
-    """"""
 
     __tablename__ = "fix_no_axis_pts_z"
 
@@ -4090,7 +3948,6 @@ class FixNoAxisPtsZ(Base):
 
 
 class FixNoAxisPts4(Base):
-    """"""
 
     __tablename__ = "fix_no_axis_pts_4"
 
@@ -4104,7 +3961,6 @@ class FixNoAxisPts4(Base):
 
 
 class FixNoAxisPts5(Base):
-    """"""
 
     __tablename__ = "fix_no_axis_pts_5"
 
@@ -4118,7 +3974,6 @@ class FixNoAxisPts5(Base):
 
 
 class FncValues(Base):
-    """"""
 
     __tablename__ = "fnc_values"
 
@@ -4143,7 +3998,6 @@ class FncValues(Base):
 
 
 class Identification(Base):
-    """"""
 
     __tablename__ = "identification"
 
@@ -4162,7 +4016,6 @@ class Identification(Base):
 
 
 class NoAxisPtsX(Base):
-    """"""
 
     __tablename__ = "no_axis_pts_x"
 
@@ -4181,7 +4034,6 @@ class NoAxisPtsX(Base):
 
 
 class NoAxisPtsY(Base):
-    """"""
 
     __tablename__ = "no_axis_pts_y"
 
@@ -4200,7 +4052,6 @@ class NoAxisPtsY(Base):
 
 
 class NoAxisPtsZ(Base):
-    """"""
 
     __tablename__ = "no_axis_pts_z"
 
@@ -4219,7 +4070,6 @@ class NoAxisPtsZ(Base):
 
 
 class NoAxisPts4(Base):
-    """"""
 
     __tablename__ = "no_axis_pts_4"
 
@@ -4238,7 +4088,6 @@ class NoAxisPts4(Base):
 
 
 class NoAxisPts5(Base):
-    """"""
 
     __tablename__ = "no_axis_pts_5"
 
@@ -4257,7 +4106,6 @@ class NoAxisPts5(Base):
 
 
 class NoRescaleX(Base):
-    """"""
 
     __tablename__ = "no_rescale_x"
 
@@ -4276,7 +4124,6 @@ class NoRescaleX(Base):
 
 
 class NoRescaleY(Base):
-    """"""
 
     __tablename__ = "no_rescale_y"
 
@@ -4295,7 +4142,6 @@ class NoRescaleY(Base):
 
 
 class NoRescaleZ(Base):
-    """"""
 
     __tablename__ = "no_rescale_z"
 
@@ -4314,7 +4160,6 @@ class NoRescaleZ(Base):
 
 
 class NoRescale4(Base):
-    """"""
 
     __tablename__ = "no_rescale_4"
 
@@ -4333,7 +4178,6 @@ class NoRescale4(Base):
 
 
 class NoRescale5(Base):
-    """"""
 
     __tablename__ = "no_rescale_5"
 
@@ -4352,7 +4196,6 @@ class NoRescale5(Base):
 
 
 class OffsetX(Base):
-    """"""
 
     __tablename__ = "offset_x"
 
@@ -4371,7 +4214,6 @@ class OffsetX(Base):
 
 
 class OffsetY(Base):
-    """"""
 
     __tablename__ = "offset_y"
 
@@ -4390,7 +4232,6 @@ class OffsetY(Base):
 
 
 class OffsetZ(Base):
-    """"""
 
     __tablename__ = "offset_z"
 
@@ -4409,7 +4250,6 @@ class OffsetZ(Base):
 
 
 class Offset4(Base):
-    """"""
 
     __tablename__ = "offset_4"
 
@@ -4428,7 +4268,6 @@ class Offset4(Base):
 
 
 class Offset5(Base):
-    """"""
 
     __tablename__ = "offset_5"
 
@@ -4447,7 +4286,6 @@ class Offset5(Base):
 
 
 class Reserved(Base):
-    """"""
 
     __tablename__ = "reserved"
 
@@ -4466,7 +4304,6 @@ class Reserved(Base):
 
 
 class RipAddrW(Base):
-    """"""
 
     __tablename__ = "rip_addr_w"
 
@@ -4485,7 +4322,6 @@ class RipAddrW(Base):
 
 
 class RipAddrX(Base):
-    """"""
 
     __tablename__ = "rip_addr_x"
 
@@ -4504,7 +4340,6 @@ class RipAddrX(Base):
 
 
 class RipAddrY(Base):
-    """"""
 
     __tablename__ = "rip_addr_y"
 
@@ -4523,7 +4358,6 @@ class RipAddrY(Base):
 
 
 class RipAddrZ(Base):
-    """"""
 
     __tablename__ = "rip_addr_z"
 
@@ -4542,7 +4376,6 @@ class RipAddrZ(Base):
 
 
 class RipAddr4(Base):
-    """"""
 
     __tablename__ = "rip_addr_4"
 
@@ -4561,7 +4394,6 @@ class RipAddr4(Base):
 
 
 class RipAddr5(Base):
-    """"""
 
     __tablename__ = "rip_addr_5"
 
@@ -4580,7 +4412,6 @@ class RipAddr5(Base):
 
 
 class ShiftOpX(Base):
-    """"""
 
     __tablename__ = "shift_op_x"
 
@@ -4599,7 +4430,6 @@ class ShiftOpX(Base):
 
 
 class ShiftOpY(Base):
-    """"""
 
     __tablename__ = "shift_op_y"
 
@@ -4618,7 +4448,6 @@ class ShiftOpY(Base):
 
 
 class ShiftOpZ(Base):
-    """"""
 
     __tablename__ = "shift_op_z"
 
@@ -4637,7 +4466,6 @@ class ShiftOpZ(Base):
 
 
 class ShiftOp4(Base):
-    """"""
 
     __tablename__ = "shift_op_4"
 
@@ -4656,7 +4484,6 @@ class ShiftOp4(Base):
 
 
 class ShiftOp5(Base):
-    """"""
 
     __tablename__ = "shift_op_5"
 
@@ -4675,7 +4502,6 @@ class ShiftOp5(Base):
 
 
 class SrcAddrX(Base):
-    """"""
 
     __tablename__ = "src_addr_x"
 
@@ -4694,7 +4520,6 @@ class SrcAddrX(Base):
 
 
 class SrcAddrY(Base):
-    """"""
 
     __tablename__ = "src_addr_y"
 
@@ -4713,7 +4538,6 @@ class SrcAddrY(Base):
 
 
 class SrcAddrZ(Base):
-    """"""
 
     __tablename__ = "src_addr_z"
 
@@ -4732,7 +4556,6 @@ class SrcAddrZ(Base):
 
 
 class SrcAddr4(Base):
-    """"""
 
     __tablename__ = "src_addr_4"
 
@@ -4751,7 +4574,6 @@ class SrcAddr4(Base):
 
 
 class SrcAddr5(Base):
-    """"""
 
     __tablename__ = "src_addr_5"
 
@@ -4815,7 +4637,6 @@ class TypedefAxis(
     HasPhysUnits,
     HasStepSizes,
 ):
-    """"""
 
     __tablename__ = "typedef_axis"
 
@@ -4897,7 +4718,6 @@ class TypedefCharacteristic(
     HasPhysUnits,
     HasStepSizes,
 ):
-    """"""
 
     __tablename__ = "typedef_characteristic"
 
@@ -4960,7 +4780,6 @@ class TypedefMeasurement(
     HasMatrixDims,
     HasPhysUnits,
 ):
-    """"""
 
     __tablename__ = "typedef_measurement"
 
@@ -5009,7 +4828,6 @@ class TypedefMeasurement(
 
 
 class TypedefStructure(Base, HasAddressTypes, HasConsistentExchanges, HasSymbolTypeLink):
-    """"""
 
     __tablename__ = "typedef_structure"
 
@@ -5037,7 +4855,6 @@ class TypedefStructure(Base, HasAddressTypes, HasConsistentExchanges, HasSymbolT
 
 
 class StructureComponent(Base, HasAddressTypes, HasLayouts, HasMatrixDims, HasSymbolTypeLink):
-    """"""
 
     __tablename__ = "structure_component"
 
@@ -5064,7 +4881,6 @@ class StructureComponent(Base, HasAddressTypes, HasLayouts, HasMatrixDims, HasSy
 
 
 class Unit(Base, HasRefUnits):
-    """"""
 
     __tablename__ = "unit"
 
@@ -5095,7 +4911,6 @@ class Unit(Base, HasRefUnits):
 
 
 class SiExponents(Base):
-    """"""
 
     __tablename__ = "si_exponents"
 
@@ -5129,7 +4944,6 @@ class SiExponents(Base):
 
 
 class UnitConversion(Base):
-    """"""
 
     __tablename__ = "unit_conversion"
 
@@ -5148,7 +4962,6 @@ class UnitConversion(Base):
 
 
 class UserRights(Base, HasReadOnlys):
-    """"""
 
     __tablename__ = "user_rights"
 
@@ -5166,7 +4979,6 @@ class UserRights(Base, HasReadOnlys):
 
 
 class RefGroup(Base):
-    """"""
 
     __tablename__ = "ref_group"
 
@@ -5181,7 +4993,6 @@ class RefGroup(Base):
 
 
 class VariantCoding(Base):
-    """"""
 
     __tablename__ = "variant_coding"
 
@@ -5204,7 +5015,6 @@ class VariantCoding(Base):
 
 
 class VarCharacteristic(Base):
-    """"""
 
     __tablename__ = "var_characteristic"
 
@@ -5225,7 +5035,6 @@ class VarCharacteristic(Base):
 
 
 class VarAddress(Base):
-    """"""
 
     __tablename__ = "var_address"
 
@@ -5240,7 +5049,6 @@ class VarAddress(Base):
 
 
 class VarCriterion(Base):
-    """"""
 
     __tablename__ = "var_criterion"
 
@@ -5268,7 +5076,6 @@ class VarCriterion(Base):
 
 
 class VarMeasurement(Base):
-    """"""
 
     __tablename__ = "var_measurement"
 
@@ -5282,7 +5089,6 @@ class VarMeasurement(Base):
 
 
 class VarSelectionCharacteristic(Base):
-    """"""
 
     __tablename__ = "var_selection_characteristic"
 
@@ -5296,7 +5102,6 @@ class VarSelectionCharacteristic(Base):
 
 
 class VarForbiddenComb(Base):
-    """"""
 
     __tablename__ = "var_forbidden_comb"
 
@@ -5309,7 +5114,6 @@ class VarForbiddenComb(Base):
 
 
 class VarNaming(Base):
-    """"""
 
     __tablename__ = "var_naming"
 
@@ -5323,7 +5127,6 @@ class VarNaming(Base):
 
 
 class VarSeparator(Base):
-    """"""
 
     __tablename__ = "var_separator"
 
@@ -5340,26 +5143,23 @@ class VarSeparator(Base):
 # Tables for AML meta parser.
 #
 class AMLBaseType(Base):
-    """ """
 
     discr = Column(types.String(256))
-    __mapper_args__ = {
+    __mapper_args__ = {  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
         "polymorphic_identity": "AMLBaseType",
         "polymorphic_on": discr,
     }
 
 
 class AMLEnumeration(AMLBaseType):
-    """ """
 
     base_type_id = Column(types.Integer, ForeignKey("amlbasetype.rid"), primary_key=True)
-    __mapper_args__ = {"polymorphic_identity": "AMLEnumeration"}
+    __mapper_args__ = {"polymorphic_identity": "AMLEnumeration"}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
     name = Column(types.String(256))
     enumerators = relationship("AMLEnumerator", backref="aml_enumeration", uselist=True)
 
 
 class AMLEnumerator(Base):
-    """ """
 
     enumeration_id = Column(
         types.Integer,
@@ -5373,16 +5173,14 @@ class AMLEnumerator(Base):
 
 
 class AMLTaggedUnion(AMLBaseType):
-    """ """
 
     base_type_id = Column(types.Integer, ForeignKey("amlbasetype.rid"), primary_key=True)
-    __mapper_args__ = {"polymorphic_identity": "AMLTaggedUnion"}
+    __mapper_args__ = {"polymorphic_identity": "AMLTaggedUnion"}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
     name = Column(types.String(256))
     members = relationship("AMLTaggedUnionMember", backref="aml_tagged_union", uselist=True)
 
 
 class AMLTaggedUnionMember(Base):
-    """ """
 
     tagged_union_id = Column(
         types.Integer,
@@ -5400,7 +5198,6 @@ class AMLTaggedUnionMember(Base):
 
 
 class AMLMember(Base):
-    """ """
 
     type_name_id = Column(
         types.Integer, ForeignKey("amltypename.rid", onupdate="CASCADE", ondelete="CASCADE"), nullable=True, primary_key=False
@@ -5410,7 +5207,6 @@ class AMLMember(Base):
 
 
 class AMLTypeName(Base):
-    """ """
 
     base_type_id = Column(
         types.Integer, ForeignKey("amlbasetype.rid", onupdate="CASCADE", ondelete="CASCADE"), nullable=True, primary_key=False
@@ -5422,35 +5218,31 @@ class AMLTypeName(Base):
 
 
 class AMLReferrer(AMLBaseType):
-    """ """
 
     base_type_id = Column(types.Integer, ForeignKey("amlbasetype.rid"), primary_key=True)
     category = Column(types.String(256))
     identifier = Column(types.String(256))
-    __mapper_args__ = {"polymorphic_identity": "AMLReferrer"}
+    __mapper_args__ = {"polymorphic_identity": "AMLReferrer"}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
 
 
 class AMLPredefinedType(AMLBaseType):
-    """ """
 
     base_type_id = Column(types.Integer, ForeignKey("amlbasetype.rid"), primary_key=True)
 
     typeid = StdLong()
-    __mapper_args__ = {"polymorphic_identity": "AMLPredefinedType"}
+    __mapper_args__ = {"polymorphic_identity": "AMLPredefinedType"}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
 
 
 class AMLStructType(AMLBaseType):
-    """ """
 
     base_type_id = Column(types.Integer, ForeignKey("amlbasetype.rid"), primary_key=True)
 
     name = Column(types.String(256))
     members = relationship("AMLStructMember", backref="aml_struct_type", uselist=True)
-    __mapper_args__ = {"polymorphic_identity": "AMLStructType"}
+    __mapper_args__ = {"polymorphic_identity": "AMLStructType"}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
 
 
 class AMLStructMember(Base):
-    """ """
 
     struct_type_id = Column(
         types.Integer,
@@ -5467,17 +5259,15 @@ class AMLStructMember(Base):
 
 
 class AMLTaggedStructType(AMLBaseType):
-    """ """
 
     base_type_id = Column(types.Integer, ForeignKey("amlbasetype.rid"), primary_key=True)
 
     name = Column(types.String(256))
     members = relationship("AMLTaggedStructMember", backref="aml_tagged_struct_type", uselist=True)
-    __mapper_args__ = {"polymorphic_identity": "AMLTaggedStructType"}
+    __mapper_args__ = {"polymorphic_identity": "AMLTaggedStructType"}  # noqa: RUF012 - SQLAlchemy mapper configuration dictionary
 
 
 class AMLTaggedStructMember(Base):
-    """ """
 
     tagged_struct_type_id = Column(
         types.Integer,
@@ -5498,7 +5288,6 @@ class AMLTaggedStructMember(Base):
 
 
 class AMLTaggedStructDefinition(Base):
-    """ """
 
     tag = Column(types.String(256))
     multiple = Column(types.Boolean)
@@ -5509,7 +5298,6 @@ class AMLTaggedStructDefinition(Base):
 
 
 class AMLBlockDefinition(Base):
-    """ """
 
     tag = Column(types.String(256))
     type_name_id = Column(types.Integer, ForeignKey("amltypename.rid", onupdate="CASCADE", ondelete="CASCADE"), nullable=True)
@@ -5519,7 +5307,6 @@ class AMLBlockDefinition(Base):
 
 
 class AMLDeclaration(Base):
-    """ """
 
     block_definition_id = Column(
         types.Integer, ForeignKey("amlblockdefinition.rid", onupdate="CASCADE", ondelete="CASCADE"), nullable=True
@@ -5534,7 +5321,6 @@ class AMLDeclaration(Base):
 
 
 class AMLTypeDefinition(Base):
-    """ """
 
     type_name_id = Column(
         types.Integer, ForeignKey("amltypename.rid", onupdate="CASCADE", ondelete="CASCADE"), nullable=True, primary_key=False
@@ -5544,7 +5330,6 @@ class AMLTypeDefinition(Base):
 
 
 class AMLSection(Base):
-    """ """
 
     __tablename__ = "amlsection"
 
@@ -5561,10 +5346,11 @@ class AMLSection(Base):
 
 
 class SessionProxy:
+    _a2l_db_owner: Any = None
 
     def __init__(self, session: orm.Session):
         self._session = session
-        self._ifdata_parser = None
+        self._ifdata_parser: Any = None
 
     def setup_ifdata_parser(self, loglevel: str = "INFO") -> None:
         from pya2l.aml.ifdata_parser import IfDataParser
@@ -5589,7 +5375,7 @@ class SessionProxy:
         finally:
             self._closing = False
 
-    def __enter__(self) -> "SessionProxy":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
@@ -5638,18 +5424,25 @@ class A2LDatabase:
         )
 
         self._session = SessionProxy(orm.Session(self._engine, autoflush=False, autocommit=False))
-        self._metadata = Base.metadata
-        # Ensure tables exist and initialize metadata exactly once
-        Base.metadata.create_all(self.engine)
-        try:
-            existing_meta = self.session.query(MetaData).first()
-        except sa_exc.SQLAlchemyError:
-            # If querying metadata itself fails, leave initialization to callers
-            existing_meta = None
+        self._metadata = getattr(Base, "metadata")  # noqa: B009 - metadata is injected by @as_declarative
+        # For an existing database with the current schema version, skip the
+        # expensive create_all() (which probes every model table).
+        db_existed = bool(self.dbname) and os.path.exists(self.dbname)
+        existing_meta = None
+        if db_existed:
+            try:
+                existing_meta = self.session.query(MetaData).first()
+            except sa_exc.SQLAlchemyError:
+                # Missing MetaData table (legacy/empty database): create below.
+                self.session.rollback()
+                existing_meta = None
+        if existing_meta is None or existing_meta.schema_version != CURRENT_SCHEMA_VERSION:
+            # Ensure tables exist and initialize metadata exactly once
+            getattr(Base, "metadata").create_all(self.engine)  # noqa: B009 - metadata is injected by @as_declarative
         if existing_meta is None:
             if initialize:
                 # Fresh database: create initial metadata row.
-                meta = MetaData(schema_version=CURRENT_SCHEMA_VERSION)
+                meta = MetaData(schema_version=CURRENT_SCHEMA_VERSION)  # type: ignore[call-arg]
                 self.session.add(meta)
                 self.session.flush()
                 self.session.commit()
@@ -5693,13 +5486,13 @@ class A2LDatabase:
         return self._session
 
     def begin_transaction(self) -> None:
-        """"""
+        pass
 
     def commit_transaction(self) -> None:
-        """"""
+        pass
 
     def rollback_transaction(self) -> None:
-        """"""
+        pass
 
 
 KEYWORD_MAP = {

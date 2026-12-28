@@ -30,8 +30,6 @@ from enum import IntEnum
 
 
 class Referer(IntEnum):
-    """"""
-
     NONE = 0
     TIME = 1
     ANGLE = 2
