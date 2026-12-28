@@ -528,9 +528,15 @@ def write_functions(out, func_list: list[Any] | None) -> None:
         out.write(f'      "{safe_get(fn, "longIdentifier") or ""}"  /* longIdentifier */\n')
         write_annotation(out, safe_get(fn, "annotation"))
         ar_comp = safe_get(fn, "ar_component")
-        if ar_comp and safe_get(ar_comp, "componentType"):
-            out.write("      AR_COMPONENT\n")
-            out.write(f"        {ar_comp.componentType}  /* componentType */\n")
+        component_type = safe_get(ar_comp, "component_type") or safe_get(ar_comp, "componentType")
+        if component_type:
+            out.write("      /begin AR_COMPONENT\n")
+            out.write(f'        "{component_type}"  /* componentType */\n')
+            ar_proto = safe_get(ar_comp, "ar_prototype_of")
+            if ar_proto and safe_get(ar_proto, "name"):
+                out.write("        AR_PROTOTYPE_OF\n")
+                out.write(f'          "{ar_proto.name}"  /* name */\n')
+            out.write("      /end AR_COMPONENT\n")
         def_char = safe_get(fn, "def_characteristic")
         if def_char and safe_get(def_char, "identifier"):
             out.write("      /begin DEF_CHARACTERISTIC\n")
@@ -966,6 +972,12 @@ def write_typedefs(out, typedef_chars: list[Any] | None, typedef_meas: list[Any]
             out.write(f'      "{safe_get(ts, "longIdentifier") or ""}"  /* longIdentifier */\n')
             out.write(f"      {ts.size}  /* size */\n")
             write_annotation(out, safe_get(ts, "annotation"))
+            at = safe_get(ts, "address_type")
+            if at and safe_get(at, "addressType"):
+                out.write("      ADDRESS_TYPE\n")
+                out.write(f"        {at.addressType}  /* addressType */\n")
+            if safe_get(ts, "consistent_exchange"):
+                out.write("      CONSISTENT_EXCHANGE\n")
             if safe_get(ts, "structure_component"):
                 for sc in ts.structure_component:
                     out.write("      /begin STRUCTURE_COMPONENT\n")
@@ -1286,6 +1298,9 @@ def export_db(db: A2LDatabase, out_path: Path | TextIO, module_name: str | None 
         asap2_version = session.query(model.Asap2Version).first()
         if asap2_version is not None:
             out.write(f"ASAP2_VERSION {asap2_version.versionNo} {asap2_version.upgradeNo}\n")
+        a2ml_version = session.query(model.A2mlVersion).first()
+        if a2ml_version is not None:
+            out.write(f"A2ML_VERSION {a2ml_version.versionNo} {a2ml_version.upgradeNo}\n")
         out.write("/begin PROJECT\n")
         out.write(f"  {project.name}  /* name */\n")
         out.write(f'  "{project.longIdentifier}"  /* longIdentifier */\n')

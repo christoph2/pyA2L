@@ -5,7 +5,7 @@ import pytest
 from pya2l import _render_a2l, model
 from pya2l.a2lparser import A2LParser
 from pya2l.aml.ifdata_parser import ParsingError
-from pya2l.imex import a2l_exporter
+from pya2l.imex import a2l_exporter, json_exporter
 
 MINIMAL_A2L = """
 ASAP2_VERSION 1 71
@@ -920,3 +920,95 @@ def test_typedef_measurement_bit_operation_roundtrip(parser, tmp_path):
     assert "2  /* bitcount */" in exported
     db_exported = parser.parse(str(exported_path), in_memory=True, progress_bar=False, loglevel="ERROR")
     _assert_typedef_bit_operation(db_exported)
+
+    data = json_exporter.project_to_dict(db)
+    tm_dict = data["modules"][0]["typedef_measurement"][0]
+    assert tm_dict["bit_operation"] == {"left_shift": {"bitcount": 2}}
+
+
+TIER1_ROUNDTRIP_A2L = """
+ASAP2_VERSION 1 71
+A2ML_VERSION 1 2
+/begin PROJECT Tier1Project "Tier1 Roundtrip"
+  /begin MODULE Tier1Module "Module for Tier1 fields"
+    /begin FUNCTION MyFunction "Function with AR_COMPONENT"
+      /begin AR_COMPONENT "COMPU_METHOD"
+        AR_PROTOTYPE_OF "MyPrototype"
+      /end AR_COMPONENT
+    /end FUNCTION
+
+    /begin TYPEDEF_STRUCTURE
+      MyStructure
+      "Structure"
+      16
+      ADDRESS_TYPE PLONG
+      CONSISTENT_EXCHANGE
+      /begin STRUCTURE_COMPONENT
+        Comp1 MyStructure 0
+      /end STRUCTURE_COMPONENT
+    /end TYPEDEF_STRUCTURE
+
+    /begin RECORD_LAYOUT MyLayout
+      STATIC_RECORD_LAYOUT
+      STATIC_ADDRESS_OFFSETS
+      FNC_VALUES 1 UBYTE ROW_DIR DIRECT
+    /end RECORD_LAYOUT
+  /end MODULE
+/end PROJECT
+"""
+
+
+def _assert_tier1_fields(db):
+    session = db.session
+    a2ml_version = session.query(model.A2mlVersion).first()
+    assert a2ml_version is not None
+    assert (a2ml_version.versionNo, a2ml_version.upgradeNo) == (1, 2)
+
+    fn = session.query(model.Function).filter_by(name="MyFunction").first()
+    assert fn is not None
+    assert fn.ar_component is not None
+    assert fn.ar_component.component_type == "COMPU_METHOD"
+    assert fn.ar_component.ar_prototype_of is not None
+    assert fn.ar_component.ar_prototype_of.name == "MyPrototype"
+
+    ts = session.query(model.TypedefStructure).filter_by(name="MyStructure").first()
+    assert ts is not None
+    assert ts.address_type is not None
+    assert ts.address_type.addressType == "PLONG"
+    assert ts.consistent_exchange is True
+
+    rl = session.query(model.RecordLayout).filter_by(name="MyLayout").first()
+    assert rl is not None
+    assert rl.static_record_layout is True
+    assert rl.static_address_offsets is True
+
+
+def test_function_typedef_structure_layout_roundtrip(parser, tmp_path):
+    a2l_file = tmp_path / "tier1_roundtrip.a2l"
+    a2l_file.write_text(TIER1_ROUNDTRIP_A2L, encoding="latin-1")
+
+    db = parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_tier1_fields(db)
+
+    rendered = _render_a2l(db.session, encoding="latin-1")
+    assert "A2ML_VERSION" in rendered
+    assert "/begin AR_COMPONENT" in rendered
+    assert "AR_PROTOTYPE_OF" in rendered
+    assert "ADDRESS_TYPE" in rendered
+    assert "CONSISTENT_EXCHANGE" in rendered
+    assert "STATIC_ADDRESS_OFFSETS" in rendered
+    rendered_path = tmp_path / "tier1_rendered.a2l"
+    rendered_path.write_text(rendered, encoding="latin-1")
+    db_rendered = parser.parse(str(rendered_path), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_tier1_fields(db_rendered)
+
+    exported_path = tmp_path / "tier1_export_db.a2l"
+    a2l_exporter.export_db(db, exported_path)
+    exported = exported_path.read_text(encoding="utf-8")
+    assert "A2ML_VERSION 1 2" in exported
+    assert "/begin AR_COMPONENT" in exported
+    assert "AR_PROTOTYPE_OF" in exported
+    assert "CONSISTENT_EXCHANGE" in exported
+    assert "STATIC_ADDRESS_OFFSETS" in exported
+    db_exported = parser.parse(str(exported_path), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_tier1_fields(db_exported)
