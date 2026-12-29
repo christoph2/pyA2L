@@ -78,7 +78,7 @@ def _require_compute(feature: str) -> None:
 
 
 HEX_INT = re.compile(r"0x[0-9a-fA-F]+")
-MATH_FUNCTIONS = re.compile("abs|acos|asin|atan|cos|cosh|exp|log|log10|pow|sin|sinh|sqrt|tan|tanh", re.IGNORECASE)
+MATH_FUNCTIONS = re.compile(r"\b(?:abs|acos|asin|atan|cos|cosh|exp|log|log10|pow|sin|sinh|sqrt|tan|tanh)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -601,7 +601,7 @@ class Formula(FormulaBase):
             if re.search(r"\bxor\b", result, flags=re.IGNORECASE):
                 raise ValueError("Current formula does not support 'XOR' keyword.")
             # map current short names to numpy long names
-            result = result.replace("acos", "arccos").replace("asin", "arcsin").replace("atan", "arctan")
+            result = re.sub(r"\ba(cos|sin|tan)(h?)\b", r"arc\1\2", result)
             # logical tokens for numexpr must use bitwise forms
             result = result.replace("&&", "&").replace("||", "|").replace("!", "~")
 
@@ -637,9 +637,11 @@ class Formula(FormulaBase):
                 params = self._split_top_level(arguments)
                 if len(params) != 2:
                     raise ValueError("pow() requires exactly two parameters.")
-                pieces.append(f"({params[0].strip()} ** {params[1].strip()})")
+                # Parentheses keep each parameter together, e.g. pow(X1 + 1, 2) is (X1 + 1) ** 2.
+                pieces.append(f"(({params[0].strip()}) ** ({params[1].strip()}))")
             else:
-                pieces.append(str(self.sysc(arguments.strip())))
+                # Constants may be negative.
+                pieces.append(f"({self.sysc(arguments.strip())})")
 
             position = closing + 1
 
