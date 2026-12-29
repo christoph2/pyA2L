@@ -161,3 +161,40 @@ def test_many_pow_and_sysc_expansions():
     formula = " + ".join(["pow(X1, 2)", "sysc(A)"] * 1000)
     f = Formula(formula, system_constants={"A": 1})
     assert f.formula.count("**") == 1000
+
+
+@requires_compute
+@pytest.mark.parametrize(
+    "formula, x, expected",
+    [
+        ("pow(X1 + 1, 2)", 3.0, 16.0),
+        ("pow(X1, 1 / 2)", 9.0, 3.0),
+        ("pow(-X1, 2)", 3.0, 9.0),
+        ("pow(pow(X1, 2) - 1, 3 - 1)", 2.0, 9.0),
+    ],
+)
+@pytest.mark.parametrize("legacy", [False, True])
+def test_pow_keeps_parameters_together(formula, x, expected, legacy):
+    assert _approx(Formula(formula, legacy=legacy).int_to_physical(x), expected)
+
+
+@requires_compute
+def test_negative_system_constant():
+    f = Formula("sysc(A) ^ 2 + X1", legacy=True, system_constants={"A": -3})
+    assert f.int_to_physical(1) == 10
+
+
+@requires_compute
+@pytest.mark.parametrize("name", ["DISTANCE", "POWER_MAX", "Exponent", "atan_offset"])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_system_constant_names_may_contain_function_names(name, legacy):
+    f = Formula(f"X1 * sysc({name})", legacy=legacy, system_constants={name: 10})
+    assert f.int_to_physical(3) == 30
+
+
+@requires_compute
+@pytest.mark.parametrize("name", ["cos", "cosh", "sin", "sinh", "tan", "tanh", "log", "log10", "acos", "asin", "atan"])
+def test_function_names_are_case_insensitive(name):
+    expected = getattr(math, name)(0.5)
+    assert _approx(Formula(f"{name}(X1)").int_to_physical(0.5), expected)
+    assert _approx(Formula(f"{name.upper()}(X1)").int_to_physical(0.5), expected)
