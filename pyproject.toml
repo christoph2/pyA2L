@@ -52,6 +52,10 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.16"
+numpy = [
+    { version = ">=1.26.4,<2.3", python = ">=3.11,<3.12" },
+    { version = ">=2.5.0,<3", python = ">=3.12,<3.16" },
+]
 scipy = [
     { version = "^1.17.1", python = ">=3.11,<3.12", optional = true },
     { version = "^1.18.1", python = ">=3.12,<3.16", optional = true },

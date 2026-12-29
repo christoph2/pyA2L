@@ -538,6 +538,21 @@ def instance_to_dict(session: Any, inst: Any) -> dict[str, Any]:
     return out
 
 
+def bit_operation_to_dict(bit_op: Any) -> dict[str, Any] | None:
+    if not bit_op:
+        return None
+    bit_operation_dict: dict[str, Any] = {}
+    ls = safe_get(bit_op, "left_shift")
+    if ls:
+        bit_operation_dict["left_shift"] = {"bitcount": safe_get(ls, "bitcount")}
+    rs = safe_get(bit_op, "right_shift")
+    if rs:
+        bit_operation_dict["right_shift"] = {"bitcount": safe_get(rs, "bitcount")}
+    if safe_get(bit_op, "sign_extend"):
+        bit_operation_dict["sign_extend"] = True
+    return bit_operation_dict
+
+
 def measurement_to_dict(session: Any, m: Any, min_passthrough: dict[str, float] | None = None) -> dict[str, Any]:
     arr = safe_get(m, "array_size")
     bm = safe_get(m, "bit_mask")
@@ -548,18 +563,7 @@ def measurement_to_dict(session: Any, m: Any, min_passthrough: dict[str, float] 
     if virtual and safe_get(virtual, "measuringChannel"):
         virtual_list = [str(x) for x in virtual.measuringChannel]
 
-    bit_op = safe_get(m, "bit_operation")
-    bit_operation_dict: dict[str, Any] | None = None
-    if bit_op:
-        bit_operation_dict = {}
-        ls = safe_get(bit_op, "left_shift")
-        if ls:
-            bit_operation_dict["left_shift"] = {"bitcount": safe_get(ls, "bitcount")}
-        rs = safe_get(bit_op, "right_shift")
-        if rs:
-            bit_operation_dict["right_shift"] = {"bitcount": safe_get(rs, "bitcount")}
-        if safe_get(bit_op, "sign_extend"):
-            bit_operation_dict["sign_extend"] = True
+    bit_operation_dict = bit_operation_to_dict(safe_get(m, "bit_operation"))
 
     out: dict[str, Any] = {
         "name": safe_get(m, "name"),
@@ -782,6 +786,7 @@ def typedef_measurement_to_dict(tm: Any) -> dict[str, Any]:
         "accuracy": safe_get(tm, "accuracy"),
         "lowerLimit": safe_get(tm, "lowerLimit"),
         "upperLimit": safe_get(tm, "upperLimit"),
+        "bit_operation": bit_operation_to_dict(safe_get(tm, "bit_operation")),
     }
 
 

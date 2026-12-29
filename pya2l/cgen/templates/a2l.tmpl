@@ -613,6 +613,17 @@ ${aml_section.text}
                         /end ANNOTATION
                     %endfor
                     %endif
+                    <% ar_component = entry3.ar_component %>
+                            %if ar_component:
+                    /begin AR_COMPONENT
+                        "${ar_component.component_type}"  /* componentType */
+                        <% ar_prototype_of = ar_component.ar_prototype_of %>
+                                      %if ar_prototype_of:
+                        AR_PROTOTYPE_OF
+                            "${ar_prototype_of.name}"  /* name */
+                        %endif
+                    /end AR_COMPONENT
+                    %endif
                     <% def_characteristic = entry3.def_characteristic %>
                             %if def_characteristic:
                     /begin DEF_CHARACTERISTIC
@@ -1372,6 +1383,10 @@ ${aml_section.text}
                             %if static_record_layout:
                     STATIC_RECORD_LAYOUT
                     %endif
+                    <% static_address_offsets = entry3.static_address_offsets %>
+                            %if static_address_offsets:
+                    STATIC_ADDRESS_OFFSETS
+                    %endif
                     <% no_rescale_x = entry3.no_rescale_x %>
                             %if no_rescale_x:
                     NO_RESCALE_X
@@ -1800,6 +1815,15 @@ ${aml_section.text}
                     ${entry3.name}  /* name */
                     "${entry3.longIdentifier}"  /* longIdentifier */
                     ${entry3.size}  /* size */
+                    <% address_type = entry3.address_type %>
+                            %if address_type:
+                    ADDRESS_TYPE
+                        ${address_type.addressType}  /* addressType */
+                    %endif
+                    <% consistent_exchange = entry3.consistent_exchange %>
+                            %if consistent_exchange:
+                    CONSISTENT_EXCHANGE
+                    %endif
                     <% structure_component = entry3.structure_component %>
                             %if structure_component:
                     %for entry4 in structure_component:
