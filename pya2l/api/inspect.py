@@ -1115,6 +1115,18 @@ def _dissect_symbol_link(sym_link) -> SymbolLink | None:
         return None
 
 
+def _dissect_symbol_type_link(sym_link) -> SymbolLink | None:
+    """Dissect a SYMBOL_TYPE_LINK model instance into a SymbolLink.
+
+    Unlike SYMBOL_LINK, SYMBOL_TYPE_LINK only carries the referenced symbol
+    name (``link``) and has no address offset.
+    """
+    if sym_link is not None:
+        return SymbolLink(symbolLink=sym_link.link, offset=None)
+    else:
+        return None
+
+
 @dataclass
 class AxisInfo:
     """Axis information for characteristics and measurements.
@@ -4033,7 +4045,7 @@ class StructureComponent(CachedBase):
             self.addressType = None
             self.layout = self.component.layout.indexMode if self.component.layout else None
         self.matrixDim = MatrixDim.from_model(self.component.matrix_dim, get_asap2_version(session))
-        self.symbolLink = _dissect_symbol_link(self.component.symbol_link)
+        self.symbolLink = _dissect_symbol_type_link(self.component.symbol_link)
 
     def to_dict(self) -> dict:
         from pya2l.imex.json_exporter import structure_component_to_dict
@@ -4092,7 +4104,7 @@ class TypedefStructure(CachedBase):
         else:
             self.addressType = None
         self.consistentExchange = self.typedef.consistent_exchange
-        self.symbolLink = _dissect_symbol_link(self.typedef.symbol_link)
+        self.symbolLink = _dissect_symbol_type_link(self.typedef.symbol_link)
         self._components = [
             StructureComponent.get(session, c.name, module_name, self.typedef) for c in self.typedef.structure_component
         ]
