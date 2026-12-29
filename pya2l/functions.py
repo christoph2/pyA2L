@@ -282,13 +282,18 @@ class RatFunc:
 
         Note
         ----
-        Currently inversion of quadratic functions isn't supported, only linear ones.
+        Currently inversion of quadratic functions isn't supported, only
+        INT = (b * PHYS + c) / (e * PHYS + f), i.e. a == d == 0.
         """
         if self.p.order == 1 and self.q.order == 0:
             inv_a, inv_b = self._p_inv_coeffs
             return inv_a * value + inv_b
-        elif self.p.order == 0 and self.q.order == 1:
-            return self.physical_to_int(value)  # Inverse functions are already inverted...
+        elif self.p.order <= 1 and self.q.order == 1:
+            _, b, c = self._p_coeffs
+            _, e, f = self._q_coeffs
+            if b * f == c * e:
+                raise exceptions.MathError("Cannot invert constant function.")
+            return (c - f * value) / (e * value - b)
         elif self.p.order == 0 and self.q.order == 0:
             raise exceptions.MathError("Cannot invert constant function.")
         else:

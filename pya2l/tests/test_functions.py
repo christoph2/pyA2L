@@ -471,6 +471,31 @@ def test_ratfunc_quadratic_inv_scalar():
         rf.int_to_physical(x)
 
 
+@requires_compute
+@pytest.mark.parametrize(
+    "coeffs",
+    [
+        Coeffs(0, 0, 100, 0, 2, 0),  # c / (e * x)
+        Coeffs(0, 0, 100, 0, 2, 5),  # c / (e * x + f)
+        Coeffs(0, 1, 2, 0, 3, 4),  # (b * x + c) / (e * x + f)
+        Coeffs(0, 5, 0, 0, 1, 10),  # b * x / (e * x + f)
+    ],
+)
+def test_ratfunc_linear_denominator_inv(coeffs):
+    xs = np.array([1.0, 7.0, 40.0])
+    rf = functions.RatFunc(coeffs)
+    assert np.allclose(rf.int_to_physical(rf.physical_to_int(xs)), xs)
+    assert rf.int_to_physical(rf.physical_to_int(7.0)) == pytest.approx(7.0)
+
+
+@requires_compute
+def test_ratfunc_linear_denominator_constant_inv():
+    # (2 * x + 4) / (x + 2) is always 2.
+    rf = functions.RatFunc(Coeffs(0, 2, 4, 0, 1, 2))
+    with pytest.raises(exceptions.MathError):
+        rf.int_to_physical(2.0)
+
+
 def test_identical():
     xs = np.arange(-10, 11)
     rf = functions.Identical()
