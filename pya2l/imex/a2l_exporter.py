@@ -352,9 +352,9 @@ def write_characteristics(out, char_list: list[Any] | None) -> None:
             out.write("      ECU_ADDRESS_EXTENSION\n")
             out.write(f"        {ecu_ext.extension}  /* extension */\n")
         enc = safe_get(ch, "encoding")
-        if enc and safe_get(enc, "encodingName"):
+        if enc and safe_get(enc, "encoding") is not None:
             out.write("      ENCODING\n")
-            out.write(f'        "{enc.encodingName}"  /* encodingName */\n')
+            out.write(f'        "{enc.encoding}"  /* encoding */\n')
         ext_limits = safe_get(ch, "extended_limits")
         if ext_limits and safe_get(ext_limits, "lowerLimit") is not None and safe_get(ext_limits, "upperLimit") is not None:
             out.write("      EXTENDED_LIMITS\n")
@@ -606,6 +606,46 @@ def write_groups(out, group_list: list[Any] | None) -> None:
         out.write("    /end GROUP\n\n")
 
 
+def write_overwrite(out, overwrite_obj: Any | None) -> None:
+    """Write an INSTANCE OVERWRITE sub-block."""
+    if not overwrite_obj:
+        return
+    out.write("      /begin OVERWRITE\n")
+    out.write(f"        {safe_get(overwrite_obj, 'name') or ''}  /* name */\n")
+    out.write(f"        {safe_get(overwrite_obj, 'axisNumber') or 0}  /* axisNumber */\n")
+    conv = safe_get(overwrite_obj, "conversion")
+    if conv and safe_get(conv, "conversionMethod"):
+        out.write("        CONVERSION\n")
+        out.write(f"          {conv.conversionMethod}  /* conversionMethod */\n")
+    ext_limits = safe_get(overwrite_obj, "extended_limits")
+    if ext_limits and safe_get(ext_limits, "lowerLimit") is not None and safe_get(ext_limits, "upperLimit") is not None:
+        out.write("        EXTENDED_LIMITS\n")
+        out.write(f"          {ext_limits.lowerLimit}  /* lowerLimit */\n")
+        out.write(f"          {ext_limits.upperLimit}  /* upperLimit */\n")
+    fmt = safe_get(overwrite_obj, "format")
+    if fmt and safe_get(fmt, "formatString"):
+        out.write("        FORMAT\n")
+        out.write(f'          "{fmt.formatString}"  /* formatString */\n')
+    iq = safe_get(overwrite_obj, "input_quantity")
+    if iq and safe_get(iq, "inputQuantity"):
+        out.write("        INPUT_QUANTITY\n")
+        out.write(f"          {iq.inputQuantity}  /* inputQuantity */\n")
+    limits = safe_get(overwrite_obj, "limits")
+    if limits and safe_get(limits, "lowerLimit") is not None and safe_get(limits, "upperLimit") is not None:
+        out.write("        LIMITS\n")
+        out.write(f"          {limits.lowerLimit}  /* lowerLimit */\n")
+        out.write(f"          {limits.upperLimit}  /* upperLimit */\n")
+    mo = safe_get(overwrite_obj, "monotony")
+    if mo and safe_get(mo, "monotony"):
+        out.write("        MONOTONY\n")
+        out.write(f"          {mo.monotony}  /* monotony */\n")
+    pu = safe_get(overwrite_obj, "phys_unit")
+    if pu and safe_get(pu, "unit") is not None:
+        out.write("        PHYS_UNIT\n")
+        out.write(f'          "{pu.unit}"  /* unit */\n')
+    out.write("      /end OVERWRITE\n")
+
+
 def write_instances(out, instance_list: list[Any] | None) -> None:
     if not instance_list:
         return
@@ -633,6 +673,10 @@ def write_instances(out, instance_list: list[Any] | None) -> None:
             out.write("      ECU_ADDRESS_EXTENSION\n")
             out.write(f"        {ecu_ext.extension}  /* extension */\n")
         write_raw_ifdata(out, safe_get(inst, "if_data"))
+        layout = safe_get(inst, "layout")
+        if layout and safe_get(layout, "indexMode"):
+            out.write("      LAYOUT\n")
+            out.write(f"        {layout.indexMode}  /* indexMode */\n")
         write_matrix_dim(out, safe_get(inst, "matrix_dim"))
         mr = safe_get(inst, "max_refresh")
         if mr and safe_get(mr, "scalingUnit") is not None and safe_get(mr, "rate") is not None:
@@ -643,12 +687,9 @@ def write_instances(out, instance_list: list[Any] | None) -> None:
         if ml and safe_get(ml, "link"):
             out.write("      MODEL_LINK\n")
             out.write(f'        "{ml.link}"  /* modelLink */\n')
-        num = safe_get(inst, "number")
-        if num and safe_get(num, "number") is not None:
-            out.write("      NUMBER\n")
-            out.write(f"        {num.number}  /* number */\n")
-        if safe_get(inst, "read_only"):
-            out.write("      READ_ONLY\n")
+        write_overwrite(out, safe_get(inst, "overwrite"))
+        if safe_get(inst, "read_write"):
+            out.write("      READ_WRITE\n")
         write_symbol_link(out, safe_get(inst, "symbol_link"), logger)
         out.write("    /end INSTANCE\n\n")
 
@@ -916,6 +957,10 @@ def write_typedefs(out, typedef_chars: list[Any] | None, typedef_meas: list[Any]
             out.write(f"      {tm.accuracy}  /* accuracy */\n")
             out.write(f"      {tm.lowerLimit}  /* lowerLimit */\n")
             out.write(f"      {tm.upperLimit}  /* upperLimit */\n")
+            at = safe_get(tm, "address_type")
+            if at and safe_get(at, "addressType"):
+                out.write("      ADDRESS_TYPE\n")
+                out.write(f"        {at.addressType}  /* addressType */\n")
             write_annotation(out, safe_get(tm, "annotation"))
             bm = safe_get(tm, "bit_mask")
             if bm and safe_get(bm, "mask") is not None:

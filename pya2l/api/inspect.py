@@ -4487,6 +4487,7 @@ class TypedefCharacteristic(CachedBase):
         module_name: str | None = None,
         db_instance: model.TypedefCharacteristic | None = None,
     ):
+        self.session = session
         if db_instance is not None:
             self.typedef = db_instance
         else:
@@ -4520,7 +4521,7 @@ class TypedefCharacteristic(CachedBase):
     def to_dict(self) -> dict:
         from pya2l.imex.json_exporter import typedef_characteristic_to_dict
 
-        return typedef_characteristic_to_dict(self.typedef)
+        return typedef_characteristic_to_dict(self.session, self.typedef)
 
     def to_json(self, indent: int | None = None) -> str:
         return _to_json_str(self.to_dict(), indent)

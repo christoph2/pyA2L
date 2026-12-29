@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -1012,3 +1013,578 @@ def test_function_typedef_structure_layout_roundtrip(parser, tmp_path):
     assert "STATIC_ADDRESS_OFFSETS" in exported
     db_exported = parser.parse(str(exported_path), in_memory=True, progress_bar=False, loglevel="ERROR")
     _assert_tier1_fields(db_exported)
+
+
+EXPORT_FIELD_COVERAGE_A2L = """
+ASAP2_VERSION 1 71
+/begin PROJECT CoverageProject "Exporter Field Coverage"
+  /begin MODULE CoverageModule "Module covering exporter fields"
+    /begin COMPU_METHOD CompuMethod_Identical
+      "Identical mapping"
+      IDENTICAL
+      "%6.3"
+      "unit"
+    /end COMPU_METHOD
+
+    /begin RECORD_LAYOUT RecordLayout_Value
+      FNC_VALUES 1 UWORD ROW_DIR DIRECT
+    /end RECORD_LAYOUT
+
+    /begin CHARACTERISTIC
+      EncodedChar
+      "Characteristic with encoding"
+      VALUE
+      0x1000
+      RecordLayout_Value
+      0
+      CompuMethod_Identical
+      0 100
+      ENCODING "UTF8"
+      MODEL_LINK "CharModel"
+    /end CHARACTERISTIC
+
+    /begin MEASUREMENT
+      MeasOne
+      "Measurement coverage"
+      UBYTE
+      CompuMethod_Identical
+      1
+      100
+      0 255
+      ECU_ADDRESS 0x2000
+      ADDRESS_TYPE DIRECT
+      MODEL_LINK "MeasModel"
+    /end MEASUREMENT
+
+    /begin INSTANCE
+      InstOne
+      "Instance coverage"
+      MyStruct
+      0x3000
+      ADDRESS_TYPE PLONG
+      /begin ANNOTATION
+        ANNOTATION_LABEL "InstLabel"
+        ANNOTATION_ORIGIN "InstOrigin"
+        /begin ANNOTATION_TEXT
+          "line one"
+          "line two"
+        /end ANNOTATION_TEXT
+      /end ANNOTATION
+      CALIBRATION_ACCESS CALIBRATION
+      DISPLAY_IDENTIFIER InstDisplay
+      ECU_ADDRESS_EXTENSION 4
+      LAYOUT ROW_DIR
+      MATRIX_DIM 2 3
+      MAX_REFRESH 100 200
+      MODEL_LINK "InstModel"
+      /begin OVERWRITE
+        OverOne
+        1
+        CONVERSION CompuMethod_Identical
+        EXTENDED_LIMITS 0 10
+        FORMAT "%5.1"
+        INPUT_QUANTITY InputQty
+        LIMITS 0 100
+        MONOTONY MON_INCREASE
+        PHYS_UNIT "bar"
+      /end OVERWRITE
+      READ_WRITE
+      SYMBOL_LINK "InstSymbol" 16
+    /end INSTANCE
+
+    /begin BLOB
+      MyBlob
+      "Blob coverage"
+      0x4000
+      16
+      ADDRESS_TYPE PBYTE
+    /end BLOB
+
+    /begin TYPEDEF_BLOB
+      BlobType
+      "Typedef blob coverage"
+      64
+      ADDRESS_TYPE PBYTE
+    /end TYPEDEF_BLOB
+
+    /begin TYPEDEF_CHARACTERISTIC
+      TypedefChar
+      "Typedef characteristic coverage"
+      VALUE
+      RecordLayout_Value
+      0.5
+      CompuMethod_Identical
+      0 255
+      /begin AXIS_DESCR
+        STD_AXIS InputQty CompuMethod_Identical 10 0 100
+      /end AXIS_DESCR
+      BIT_MASK 1
+      BYTE_ORDER MSB_LAST
+      DISCRETE
+      ENCODING "UTF8"
+      EXTENDED_LIMITS 0 200
+      FORMAT "%4.1"
+      MATRIX_DIM 2 3
+      NUMBER 7
+      PHYS_UNIT "Nm"
+      STEP_SIZE 0.5
+    /end TYPEDEF_CHARACTERISTIC
+
+    /begin TYPEDEF_MEASUREMENT
+      TypedefMeas
+      "Typedef measurement coverage"
+      UBYTE
+      CompuMethod_Identical
+      1
+      100
+      0 255
+      ADDRESS_TYPE DIRECT
+      BIT_MASK 2
+      /begin BIT_OPERATION
+        LEFT_SHIFT 1
+      /end BIT_OPERATION
+      BYTE_ORDER MSB_LAST
+      DISCRETE
+      ERROR_MASK 3
+      FORMAT "%3.0"
+      LAYOUT COLUMN_DIR
+      MATRIX_DIM 4
+      PHYS_UNIT "V"
+    /end TYPEDEF_MEASUREMENT
+
+    /begin TYPEDEF_STRUCTURE
+      MyStruct
+      "Structure coverage"
+      32
+      ADDRESS_TYPE PLONG
+      /begin STRUCTURE_COMPONENT
+        CompType
+        CompStruct
+        4
+        ADDRESS_TYPE PWORD
+        LAYOUT ROW_DIR
+        MATRIX_DIM 2 2
+        SYMBOL_TYPE_LINK "CompSym"
+      /end STRUCTURE_COMPONENT
+      CONSISTENT_EXCHANGE
+      SYMBOL_TYPE_LINK "StructSym"
+    /end TYPEDEF_STRUCTURE
+
+    /begin TYPEDEF_AXIS
+      TypedefAxisX
+      "Typedef axis coverage"
+      InputQty
+      RecordLayout_Value
+      0.5
+      CompuMethod_Identical
+      10
+      0 100
+      BYTE_ORDER MSB_LAST
+      FORMAT "%5.1"
+      MONOTONY MON_INCREASE
+      PHYS_UNIT "ms"
+      STEP_SIZE 0.5
+    /end TYPEDEF_AXIS
+  /end MODULE
+/end PROJECT
+"""
+
+
+def _extract_a2l_block(text: str, keyword: str) -> str:
+    """Return the first /begin .. /end block for a keyword."""
+    start = text.index(f"/begin {keyword}")
+    end_marker = f"/end {keyword}"
+    end = text.index(end_marker, start) + len(end_marker)
+    return text[start:end]
+
+
+def _assert_export_field_coverage_db(db):
+    session = db.session
+
+    char = session.query(model.Characteristic).filter_by(name="EncodedChar").first()
+    assert char is not None
+    assert char.encoding is not None
+    assert char.encoding.encoding == "UTF8"
+    assert char.model_link is not None
+    assert char.model_link.link == "CharModel"
+
+    meas = session.query(model.Measurement).filter_by(name="MeasOne").first()
+    assert meas is not None
+    assert meas.address_type is not None
+    assert meas.address_type.addressType == "DIRECT"
+    assert meas.model_link is not None
+    assert meas.model_link.link == "MeasModel"
+
+    inst = session.query(model.Instance).filter_by(name="InstOne").first()
+    assert inst is not None
+    assert inst.typedefName == "MyStruct"
+    assert inst.address_type is not None
+    assert inst.address_type.addressType == "PLONG"
+    assert len(inst.annotation) == 1
+    annotation = inst.annotation[0]
+    assert annotation.annotation_label.label == "InstLabel"
+    assert annotation.annotation_origin.origin == "InstOrigin"
+    assert annotation.annotation_text.text == ["line one", "line two"]
+    assert inst.calibration_access.type == "CALIBRATION"
+    assert inst.display_identifier.display_name == "InstDisplay"
+    assert inst.ecu_address_extension.extension == 4
+    assert inst.layout.indexMode == "ROW_DIR"
+    assert list(inst.matrix_dim.numbers) == [2, 3]
+    assert inst.max_refresh.scalingUnit == 100
+    assert inst.max_refresh.rate == 200
+    assert inst.model_link.link == "InstModel"
+    assert inst.read_write is True
+    assert inst.symbol_link.symbolName == "InstSymbol"
+    assert inst.symbol_link.offset == 16
+
+    overwrite = inst.overwrite
+    assert overwrite is not None
+    assert overwrite.name == "OverOne"
+    assert overwrite.axisNumber == 1
+    assert overwrite.conversion.conversionMethod == "CompuMethod_Identical"
+    assert overwrite.extended_limits.lowerLimit == 0.0
+    assert overwrite.extended_limits.upperLimit == 10.0
+    assert overwrite.format.formatString == "%5.1"
+    assert overwrite.input_quantity.inputQuantity == "InputQty"
+    assert overwrite.limits.lowerLimit == 0.0
+    assert overwrite.limits.upperLimit == 100.0
+    assert overwrite.monotony.monotony == "MON_INCREASE"
+    assert overwrite.phys_unit.unit == "bar"
+
+    blob = session.query(model.Blob).filter_by(name="MyBlob").first()
+    assert blob is not None
+    assert blob.size == 16
+    assert blob.address_type is not None
+    assert blob.address_type.addressType == "PBYTE"
+
+    typedef_blob = session.query(model.TypedefBlob).filter_by(name="BlobType").first()
+    assert typedef_blob is not None
+    assert typedef_blob.size == 64
+    assert typedef_blob.address_type is not None
+    assert typedef_blob.address_type.addressType == "PBYTE"
+
+    typedef_char = session.query(model.TypedefCharacteristic).filter_by(name="TypedefChar").first()
+    assert typedef_char is not None
+    assert len(typedef_char.axis_descr) == 1
+    assert typedef_char.axis_descr[0].inputQuantity == "InputQty"
+    assert typedef_char.bit_mask.mask == 1
+    assert typedef_char.byte_order.byteOrder == "MSB_LAST"
+    assert typedef_char.discrete is True
+    assert typedef_char.encoding.encoding == "UTF8"
+    assert typedef_char.extended_limits.lowerLimit == 0.0
+    assert typedef_char.extended_limits.upperLimit == 200.0
+    assert typedef_char.format.formatString == "%4.1"
+    assert list(typedef_char.matrix_dim.numbers) == [2, 3]
+    assert typedef_char.number.number == 7
+    assert typedef_char.phys_unit.unit == "Nm"
+    assert typedef_char.step_size.stepSize == 0.5
+
+    typedef_meas = session.query(model.TypedefMeasurement).filter_by(name="TypedefMeas").first()
+    assert typedef_meas is not None
+    assert typedef_meas.address_type.addressType == "DIRECT"
+    assert typedef_meas.bit_mask.mask == 2
+    assert typedef_meas.bit_operation.left_shift.bitcount == 1
+    assert typedef_meas.byte_order.byteOrder == "MSB_LAST"
+    assert typedef_meas.discrete is True
+    assert typedef_meas.error_mask.mask == 3
+    assert typedef_meas.format.formatString == "%3.0"
+    assert typedef_meas.layout.indexMode == "COLUMN_DIR"
+    assert list(typedef_meas.matrix_dim.numbers) == [4]
+    assert typedef_meas.phys_unit.unit == "V"
+
+    typedef_struct = session.query(model.TypedefStructure).filter_by(name="MyStruct").first()
+    assert typedef_struct is not None
+    assert typedef_struct.address_type.addressType == "PLONG"
+    assert typedef_struct.consistent_exchange is True
+    assert len(typedef_struct.structure_component) == 1
+    component = typedef_struct.structure_component[0]
+    assert component.name == "CompType"
+    assert component.typedefName == "CompStruct"
+    assert component.addressOffset == 4
+    assert component.address_type.addressType == "PWORD"
+    assert component.layout.indexMode == "ROW_DIR"
+    assert list(component.matrix_dim.numbers) == [2, 2]
+
+    typedef_axis = session.query(model.TypedefAxis).filter_by(name="TypedefAxisX").first()
+    assert typedef_axis is not None
+    assert typedef_axis.byte_order.byteOrder == "MSB_LAST"
+    assert typedef_axis.format.formatString == "%5.1"
+    assert typedef_axis.monotony.monotony == "MON_INCREASE"
+    assert typedef_axis.phys_unit.unit == "ms"
+    assert typedef_axis.step_size.stepSize == 0.5
+
+
+def _assert_export_field_coverage_text(text: str) -> None:
+    char_block = _extract_a2l_block(text, "CHARACTERISTIC")
+    assert "ENCODING" in char_block
+    assert '"UTF8"' in char_block
+    assert "MODEL_LINK" in char_block
+    assert '"CharModel"' in char_block
+
+    meas_block = _extract_a2l_block(text, "MEASUREMENT")
+    assert "ADDRESS_TYPE" in meas_block
+    assert "DIRECT" in meas_block
+    assert "MODEL_LINK" in meas_block
+    assert '"MeasModel"' in meas_block
+
+    inst_block = _extract_a2l_block(text, "INSTANCE")
+    assert "ADDRESS_TYPE" in inst_block
+    assert "PLONG" in inst_block
+    assert "/begin ANNOTATION" in inst_block
+    assert "ANNOTATION_LABEL" in inst_block
+    assert '"InstLabel"' in inst_block
+    assert "ANNOTATION_ORIGIN" in inst_block
+    assert '"InstOrigin"' in inst_block
+    assert "/begin ANNOTATION_TEXT" in inst_block
+    assert '"line one"' in inst_block
+    assert '"line two"' in inst_block
+    assert "CALIBRATION_ACCESS" in inst_block
+    assert "CALIBRATION" in inst_block
+    assert "DISPLAY_IDENTIFIER" in inst_block
+    assert "InstDisplay" in inst_block
+    assert "ECU_ADDRESS_EXTENSION" in inst_block
+    assert "LAYOUT" in inst_block
+    assert "ROW_DIR" in inst_block
+    assert "MATRIX_DIM" in inst_block
+    assert "2 3" in inst_block
+    assert "MAX_REFRESH" in inst_block
+    assert "100" in inst_block and "200" in inst_block
+    assert "MODEL_LINK" in inst_block
+    assert '"InstModel"' in inst_block
+    assert "READ_WRITE" in inst_block
+    assert "READ_ONLY" not in inst_block
+    assert "SYMBOL_LINK" in inst_block
+    assert '"InstSymbol"' in inst_block
+    assert "16" in inst_block
+    assert "/begin OVERWRITE" in inst_block
+    assert "/end OVERWRITE" in inst_block
+
+    overwrite_block = _extract_a2l_block(inst_block, "OVERWRITE")
+    assert "OverOne" in overwrite_block
+    assert "CONVERSION" in overwrite_block
+    assert "CompuMethod_Identical" in overwrite_block
+    assert "EXTENDED_LIMITS" in overwrite_block
+    assert "FORMAT" in overwrite_block
+    assert '"%5.1"' in overwrite_block
+    assert "INPUT_QUANTITY" in overwrite_block
+    assert "InputQty" in overwrite_block
+    assert "LIMITS" in overwrite_block
+    assert "MONOTONY" in overwrite_block
+    assert "MON_INCREASE" in overwrite_block
+    assert "PHYS_UNIT" in overwrite_block
+    assert '"bar"' in overwrite_block
+
+
+@pytest.mark.parametrize("export_target", ["template", "export_db"])
+def test_export_field_coverage_roundtrip(parser, tmp_path, export_target):
+    a2l_file = tmp_path / "export_field_coverage.a2l"
+    a2l_file.write_text(EXPORT_FIELD_COVERAGE_A2L, encoding="latin-1")
+
+    db = parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_export_field_coverage_db(db)
+
+    if export_target == "template":
+        exported = _render_a2l(db.session, encoding="latin-1")
+        exported_path = tmp_path / "coverage_rendered.a2l"
+        exported_path.write_text(exported, encoding="latin-1")
+    else:
+        exported_path = tmp_path / "coverage_export_db.a2l"
+        a2l_exporter.export_db(db, exported_path)
+        exported = exported_path.read_text(encoding="utf-8")
+
+    _assert_export_field_coverage_text(exported)
+
+    db_rt = parser.parse(str(exported_path), in_memory=True, progress_bar=False, loglevel="ERROR")
+    _assert_export_field_coverage_db(db_rt)
+
+
+def _by_name(items, name):
+    matches = [item for item in items if item.get("name") == name]
+    assert len(matches) == 1
+    return matches[0]
+
+
+def test_json_exporter_field_coverage(parser, tmp_path):
+    a2l_file = tmp_path / "json_field_coverage.a2l"
+    a2l_file.write_text(EXPORT_FIELD_COVERAGE_A2L, encoding="latin-1")
+
+    db = parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
+    session = db.session
+
+    # Populate the symbol links explicitly: parsing currently drops SYMBOL_TYPE_LINK.
+    typedef_struct = session.query(model.TypedefStructure).filter_by(name="MyStruct").one()
+    component = typedef_struct.structure_component[0]
+    struct_symbol = model.SymbolTypeLink(link="StructSym")
+    component_symbol = model.SymbolTypeLink(link="CompSym")
+    session.add_all([struct_symbol, component_symbol])
+    typedef_struct.symbol_link = struct_symbol
+    component.symbol_link = component_symbol
+    session.flush()
+
+    data = json_exporter.project_to_dict(db)
+    json.dumps(data)  # output must stay JSON serializable
+    module = data["modules"][0]
+
+    char_dict = _by_name(module["characteristic"], "EncodedChar")
+    assert char_dict["encoding"] == "UTF8"
+    assert char_dict["model_link"] == "CharModel"
+
+    meas_dict = _by_name(module["measurement"], "MeasOne")
+    assert meas_dict["address_type"] == "DIRECT"
+    assert meas_dict["model_link"] == "MeasModel"
+
+    inst_dict = _by_name(module["instance"], "InstOne")
+    assert inst_dict["typedefName"] == "MyStruct"
+    assert inst_dict["address_type"] == "PLONG"
+    assert inst_dict["annotation"] == [{"label": "InstLabel", "origin": "InstOrigin", "text_lines": ["line one", "line two"]}]
+    assert inst_dict["calibration_access"] == "CALIBRATION"
+    assert inst_dict["display_identifier"] == "InstDisplay"
+    assert inst_dict["ecu_address_extension"] == 4
+    assert inst_dict["layout"] == "ROW_DIR"
+    assert inst_dict["matrix_dim"] == [2, 3]
+    assert inst_dict["max_refresh"] == {"scalingUnit": 100, "rate": 200}
+    assert inst_dict["model_link"] == "InstModel"
+    assert inst_dict["overwrite"] == {
+        "name": "OverOne",
+        "axisNumber": 1,
+        "conversion": "CompuMethod_Identical",
+        "extended_limits": {"lowerLimit": 0.0, "upperLimit": 10.0},
+        "format": "%5.1",
+        "input_quantity": "InputQty",
+        "limits": {"lowerLimit": 0.0, "upperLimit": 100.0},
+        "monotony": "MON_INCREASE",
+        "phys_unit": "bar",
+    }
+    assert inst_dict["read_write"] is True
+    assert inst_dict["symbol_link"] == {"symbolName": "InstSymbol", "offset": 16}
+    assert "read_only" not in inst_dict
+    assert "number" not in inst_dict
+
+    blob_dict = _by_name(module["blob"], "MyBlob")
+    assert blob_dict["length"] == 16
+    assert blob_dict["address_type"] == "PBYTE"
+
+    assert module["typedef_blob"] == [
+        {
+            "name": "BlobType",
+            "longIdentifier": "Typedef blob coverage",
+            "size": 64,
+            "address_type": "PBYTE",
+        }
+    ]
+
+    tc_dict = _by_name(module["typedef_characteristic"], "TypedefChar")
+    assert tc_dict["axis_descr"] == [
+        {
+            "attribute": "STD_AXIS",
+            "inputQuantity": "InputQty",
+            "conversion": "CompuMethod_Identical",
+            "maxAxisPoints": 10,
+            "lowerLimit": 0.0,
+            "upperLimit": 100.0,
+            "annotation": [],
+            "axis_pts_ref": None,
+            "if_data_raw": [],
+            "if_data_parsed": [],
+        }
+    ]
+    assert tc_dict["bit_mask"] == 1
+    assert tc_dict["byte_order"] == "MSB_LAST"
+    assert tc_dict["discrete"] is True
+    assert tc_dict["encoding"] == "UTF8"
+    assert tc_dict["extended_limits"] == {"lowerLimit": 0.0, "upperLimit": 200.0}
+    assert tc_dict["format"] == "%4.1"
+    assert tc_dict["matrix_dim"] == [2, 3]
+    assert tc_dict["number"] == 7
+    assert tc_dict["phys_unit"] == "Nm"
+    assert tc_dict["step_size"] == 0.5
+
+    tm_dict = _by_name(module["typedef_measurement"], "TypedefMeas")
+    assert tm_dict["address_type"] == "DIRECT"
+    assert tm_dict["bit_mask"] == 2
+    assert tm_dict["bit_operation"] == {"left_shift": {"bitcount": 1}}
+    assert tm_dict["byte_order"] == "MSB_LAST"
+    assert tm_dict["discrete"] is True
+    assert tm_dict["error_mask"] == 3
+    assert tm_dict["format"] == "%3.0"
+    assert tm_dict["layout"] == "COLUMN_DIR"
+    assert tm_dict["matrix_dim"] == [4]
+    assert tm_dict["phys_unit"] == "V"
+
+    ts_dict = _by_name(module["typedef_structure"], "MyStruct")
+    assert ts_dict["address_type"] == "PLONG"
+    assert ts_dict["consistent_exchange"] is True
+    assert ts_dict["symbol_type_link"] == "StructSym"
+    assert ts_dict["structure_component"] == [
+        {
+            "name": "CompType",
+            "typedefName": "CompStruct",
+            "addressOffset": 4,
+            "address_type": "PWORD",
+            "layout": "ROW_DIR",
+            "matrix_dim": [2, 2],
+            "symbol_type_link": "CompSym",
+        }
+    ]
+
+    ta_dict = _by_name(module["typedef_axis"], "TypedefAxisX")
+    assert ta_dict["byte_order"] == "MSB_LAST"
+    assert ta_dict["format"] == "%5.1"
+    assert ta_dict["monotony"] == "MON_INCREASE"
+    assert ta_dict["phys_unit"] == "ms"
+    assert ta_dict["step_size"] == 0.5
+
+    # The inspect wrapper must forward the session for nested AXIS_DESCR output.
+    from pya2l.api.inspect import TypedefCharacteristic
+
+    inspect_dict = TypedefCharacteristic(session, name="TypedefChar").to_dict()
+    assert inspect_dict == tc_dict
+
+
+MINIMAL_INSTANCE_A2L = """
+ASAP2_VERSION 1 71
+/begin PROJECT MinimalInstProject "Minimal Instance"
+  /begin MODULE MinimalInstModule "Minimal Instance Module"
+    /begin INSTANCE
+      BareInst
+      "Instance without optional elements"
+      MyTypedef
+      0x100
+    /end INSTANCE
+  /end MODULE
+/end PROJECT
+"""
+
+
+def test_instance_optional_elements_absent(parser, tmp_path):
+    a2l_file = tmp_path / "minimal_instance.a2l"
+    a2l_file.write_text(MINIMAL_INSTANCE_A2L, encoding="latin-1")
+
+    db = parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
+    inst = db.session.query(model.Instance).filter_by(name="BareInst").one()
+    assert inst.typedefName == "MyTypedef"
+    assert inst.overwrite is None
+    assert inst.layout is None
+    assert inst.read_write is False
+
+    rendered = _render_a2l(db.session, encoding="latin-1")
+    assert "OVERWRITE" not in rendered
+    assert "READ_WRITE" not in rendered
+    rendered_path = tmp_path / "minimal_instance_rendered.a2l"
+    rendered_path.write_text(rendered, encoding="latin-1")
+    db_rendered = parser.parse(str(rendered_path), in_memory=True, progress_bar=False, loglevel="ERROR")
+    assert db_rendered.session.query(model.Instance).filter_by(name="BareInst").one().overwrite is None
+
+    exported_path = tmp_path / "minimal_instance_export_db.a2l"
+    a2l_exporter.export_db(db, exported_path)
+    exported = exported_path.read_text(encoding="utf-8")
+    assert "OVERWRITE" not in exported
+    assert "READ_WRITE" not in exported
+
+    data = json_exporter.project_to_dict(db)
+    inst_dict = _by_name(data["modules"][0]["instance"], "BareInst")
+    assert inst_dict["typedefName"] == "MyTypedef"
+    assert inst_dict["overwrite"] is None
+    assert inst_dict["layout"] is None
+    assert inst_dict["address_type"] is None
+    assert inst_dict["read_write"] is False
