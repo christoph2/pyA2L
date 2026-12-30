@@ -191,7 +191,8 @@ def parser():
 
 def _parse_text(parser, tmp_path, name, text):
     a2l_file = tmp_path / name
-    a2l_file.write_text(text, encoding="latin-1")
+    # Force LF newlines so raw IF_DATA comparisons stay stable on Windows.
+    a2l_file.write_text(text, encoding="latin-1", newline="\n")
     return parser.parse(str(a2l_file), in_memory=True, progress_bar=False, loglevel="ERROR")
 
 
@@ -212,7 +213,8 @@ def _export_and_reparse(parser, db, tmp_path, name):
 def _render_and_reparse(parser, db, tmp_path, name):
     rendered = _render_a2l(db.session, encoding="latin-1")
     rendered_path = tmp_path / name
-    rendered_path.write_text(rendered, encoding="latin-1")
+    # Force LF newlines so raw IF_DATA comparisons stay stable on Windows.
+    rendered_path.write_text(rendered, encoding="latin-1", newline="\n")
     return parser.parse(str(rendered_path), in_memory=True, progress_bar=False, loglevel="ERROR"), rendered
 
 
