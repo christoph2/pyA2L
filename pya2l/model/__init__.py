@@ -3201,6 +3201,22 @@ class HasSymbolTypeLink:
     def symbol_link(self):
         return relationship("SymbolTypeLink")
 
+    @property
+    def symbol_type_link(self):
+        """Alias for the mapped ``symbol_link`` relationship.
+
+        The A2L parser assigns child elements by their lower-cased keyword name
+        (``SYMBOL_TYPE_LINK`` becomes ``symbol_type_link``), while the mapped
+        relationship is named ``symbol_link``. Exposing this property keeps the
+        parser assignment attached to the relationship instead of silently
+        creating an unmapped attribute and an orphaned row.
+        """
+        return self.symbol_link
+
+    @symbol_type_link.setter
+    def symbol_type_link(self, value):
+        self.symbol_link = value
+
 
 class Customer(Base):
 
