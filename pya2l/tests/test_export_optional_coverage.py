@@ -321,13 +321,14 @@ def test_blob_if_data_json_and_roundtrip(parser, tmp_path):
     module = json_exporter.project_to_dict(db)["modules"][0]
     with_ifdata = _by_name(module["blob"], "MyBlobWithIfData")
     plain = _by_name(module["blob"], "MyBlobPlain")
-    assert with_ifdata["if_data_raw"] == [
+    expected_raw = (
         "/begin IF_DATA XCP\n"
         "        /begin PROTOCOL_LAYER\n"
         "          0x100\n"
         "        /end PROTOCOL_LAYER\n"
         "      /end IF_DATA"
-    ]
+    )
+    assert with_ifdata["if_data_raw"] == [expected_raw]
     assert with_ifdata["if_data_parsed"] == [{}]
     assert plain["if_data_raw"] == []
     assert plain["if_data_parsed"] == []
