@@ -1910,7 +1910,7 @@ class CompuTabVerb(CachedBase):
 @dataclass
 class CompuTabVerbRanges(CachedBase):
     session: Any = field(repr=False)
-    compu_tab_verb_ranges: model.CompuTab = field(repr=False)
+    compu_tab_verb_ranges: model.CompuVtabRange = field(repr=False)
     name: str
     longIdentifier: str
     default_value: float | None = field(default=None)
@@ -3723,7 +3723,7 @@ class Measurement(CachedBase):
         self.layout = self.measurement.layout.indexMode if self.measurement.layout else None
         self.matrixDim = MatrixDim.from_model(self.measurement.matrix_dim, get_asap2_version(session))
         self.maxRefresh = _dissect_max_refresh(self.measurement.max_refresh)
-        self.modelLink = self.measurement.model_link.name if self.measurement.model_link else None
+        self.modelLink = self.measurement.model_link.link if self.measurement.model_link else None
         self.physUnit = self.measurement.phys_unit.unit if self.measurement.phys_unit else None
         self.readWrite = self.measurement.read_write is not None
         self.refMemorySegment = self.measurement.ref_memory_segment.name if self.measurement.ref_memory_segment else None
@@ -4043,7 +4043,7 @@ class StructureComponent(CachedBase):
             self.addressType = self.component.address_type.addressType
         else:
             self.addressType = None
-            self.layout = self.component.layout.indexMode if self.component.layout else None
+        self.layout = self.component.layout.indexMode if self.component.layout else None
         self.matrixDim = MatrixDim.from_model(self.component.matrix_dim, get_asap2_version(session))
         self.symbolLink = _dissect_symbol_type_link(self.component.symbol_link)
 
