@@ -101,8 +101,7 @@ def _assert_export_list_state(session):
     method = session.query(model.CalibrationMethod).one()
     assert len(method.calibration_handle) == 2
     handles = {
-        tuple(h.handle): h.calibration_handle_text.text if h.calibration_handle_text else None
-        for h in method.calibration_handle
+        tuple(h.handle): h.calibration_handle_text.text if h.calibration_handle_text else None for h in method.calibration_handle
     }
     assert handles == {
         (1, 2, 3): "segment one",
@@ -141,9 +140,7 @@ def _assert_export_list_state(session):
     assert crit2.var_selection_characteristic is None
 
     assert len(vc.var_forbidden_comb) == 2
-    combos = {
-        tuple((p.criterionName, p.criterionValue) for p in comb.pairs) for comb in vc.var_forbidden_comb
-    }
+    combos = {tuple((p.criterionName, p.criterionValue) for p in comb.pairs) for comb in vc.var_forbidden_comb}
     assert combos == {
         (("Crit1", "ValA"), ("Crit2", "ValX")),
         (("Crit2", "ValB"),),
@@ -235,10 +232,7 @@ def test_variant_coding_json_includes_all_fields(parser, tmp_path):
         },
     }
 
-    combos = [
-        [(pair["criterionName"], pair["criterionValue"]) for pair in comb["pairs"]]
-        for comb in vc["var_forbidden_comb"]
-    ]
+    combos = [[(pair["criterionName"], pair["criterionValue"]) for pair in comb["pairs"]] for comb in vc["var_forbidden_comb"]]
     assert sorted(combos) == sorted(
         [
             [("Crit1", "ValA"), ("Crit2", "ValX")],
