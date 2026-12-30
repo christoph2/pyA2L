@@ -237,7 +237,7 @@ def axis_pts_to_dict(session: Any, ap: Any) -> dict[str, Any]:
         "function_list": function_list_to_list(safe_get(ap, "function_list")),
         "guard_rails": _bool_flag(safe_get(ap, "guard_rails")),
         "max_refresh": max_refresh_to_dict(safe_get(ap, "max_refresh")),
-        "model_link": safe_get(safe_get(ap, "model_link"), "modelLink"),
+        "model_link": safe_get(safe_get(ap, "model_link"), "link"),
         "monotony": safe_get(safe_get(ap, "monotony"), "monotony"),
         "phys_unit": safe_get(safe_get(ap, "phys_unit"), "unit"),
         "read_only": _bool_flag(safe_get(ap, "read_only")),
@@ -279,7 +279,7 @@ def characteristic_to_dict(session: Any, ch: Any) -> dict[str, Any]:
         "discrete": _bool_flag(safe_get(ch, "discrete")),
         "display_identifier": safe_get(safe_get(ch, "display_identifier"), "display_name"),
         "ecu_address_extension": safe_get(safe_get(ch, "ecu_address_extension"), "extension"),
-        "encoding": safe_get(safe_get(ch, "encoding"), "conversionType"),
+        "encoding": safe_get(safe_get(ch, "encoding"), "encoding"),
         "extended_limits": extended_limits_to_dict(safe_get(ch, "extended_limits")),
         "format": safe_get(safe_get(ch, "format"), "formatString"),
         "function_list": function_list_to_list(safe_get(ch, "function_list")),
@@ -287,7 +287,7 @@ def characteristic_to_dict(session: Any, ch: Any) -> dict[str, Any]:
         "map_list": as_list(safe_get(safe_get(ch, "map_list"), "name")) if safe_get(ch, "map_list") else [],
         "matrix_dim": matrix_dim_to_list(safe_get(ch, "matrix_dim")),
         "max_refresh": max_refresh_to_dict(safe_get(ch, "max_refresh")),
-        "model_link": safe_get(safe_get(ch, "model_link"), "modelLink"),
+        "model_link": safe_get(safe_get(ch, "model_link"), "link"),
         "number": safe_get(safe_get(ch, "number"), "number"),
         "phys_unit": safe_get(safe_get(ch, "phys_unit"), "unit"),
         "read_only": _bool_flag(safe_get(ch, "read_only")),
@@ -514,23 +514,47 @@ def group_to_dict(session: Any, g: Any) -> dict[str, Any]:
     return out
 
 
+def overwrite_to_dict(overwrite_obj: Any) -> dict[str, Any] | None:
+    """OVERWRITE sub-block as dict."""
+    if not overwrite_obj:
+        return None
+    lim = safe_get(overwrite_obj, "limits")
+    limits = None
+    if lim and (safe_get(lim, "lowerLimit") is not None or safe_get(lim, "upperLimit") is not None):
+        limits = {
+            "lowerLimit": safe_get(lim, "lowerLimit"),
+            "upperLimit": safe_get(lim, "upperLimit"),
+        }
+    return {
+        "name": safe_get(overwrite_obj, "name"),
+        "axisNumber": safe_get(overwrite_obj, "axisNumber"),
+        "conversion": safe_get(safe_get(overwrite_obj, "conversion"), "conversionMethod"),
+        "extended_limits": extended_limits_to_dict(safe_get(overwrite_obj, "extended_limits")),
+        "format": safe_get(safe_get(overwrite_obj, "format"), "formatString"),
+        "input_quantity": safe_get(safe_get(overwrite_obj, "input_quantity"), "inputQuantity"),
+        "limits": limits,
+        "monotony": safe_get(safe_get(overwrite_obj, "monotony"), "monotony"),
+        "phys_unit": safe_get(safe_get(overwrite_obj, "phys_unit"), "unit"),
+    }
+
+
 def instance_to_dict(session: Any, inst: Any) -> dict[str, Any]:
-    num = safe_get(inst, "number")
     out: dict[str, Any] = {
         "name": safe_get(inst, "name"),
         "longIdentifier": safe_get(inst, "longIdentifier"),
-        "typeName": safe_get(inst, "typeName"),
+        "typedefName": safe_get(inst, "typedefName"),
         "address": safe_get(inst, "address"),
-        "address_type": safe_get(safe_get(inst, "address_type"), "addrType"),
+        "address_type": safe_get(safe_get(inst, "address_type"), "addressType"),
         "annotation": annotation_to_list(safe_get(inst, "annotation")),
         "calibration_access": safe_get(safe_get(inst, "calibration_access"), "type"),
         "display_identifier": safe_get(safe_get(inst, "display_identifier"), "display_name"),
         "ecu_address_extension": safe_get(safe_get(inst, "ecu_address_extension"), "extension"),
+        "layout": safe_get(safe_get(inst, "layout"), "indexMode"),
         "matrix_dim": matrix_dim_to_list(safe_get(inst, "matrix_dim")),
         "max_refresh": max_refresh_to_dict(safe_get(inst, "max_refresh")),
-        "model_link": safe_get(safe_get(inst, "model_link"), "modelLink"),
-        "number": safe_get(num, "number") if num else None,
-        "read_only": _bool_flag(safe_get(inst, "read_only")),
+        "model_link": safe_get(safe_get(inst, "model_link"), "link"),
+        "overwrite": overwrite_to_dict(safe_get(inst, "overwrite")),
+        "read_write": _bool_flag(safe_get(inst, "read_write")),
         "symbol_link": symbol_link_to_dict(safe_get(inst, "symbol_link")),
         "if_data_raw": ifdata_raw_list(safe_get(inst, "if_data")),
         "if_data_parsed": ifdata_parsed_list(session, safe_get(inst, "if_data")),
@@ -574,7 +598,7 @@ def measurement_to_dict(session: Any, m: Any, min_passthrough: dict[str, float] 
         "accuracy": safe_get(m, "accuracy"),
         "lowerLimit": safe_get(m, "lowerLimit"),
         "upperLimit": safe_get(m, "upperLimit"),
-        "address_type": safe_get(safe_get(m, "address_type"), "addrType"),
+        "address_type": safe_get(safe_get(m, "address_type"), "addressType"),
         "annotation": annotation_to_list(safe_get(m, "annotation")),
         "array_size": safe_get(arr, "number") if arr else None,
         "bit_mask": safe_get(bm, "mask") if bm else None,
@@ -590,7 +614,7 @@ def measurement_to_dict(session: Any, m: Any, min_passthrough: dict[str, float] 
         "layout": safe_get(layout, "indexMode") if layout else None,
         "matrix_dim": matrix_dim_to_list(safe_get(m, "matrix_dim")),
         "max_refresh": max_refresh_to_dict(safe_get(m, "max_refresh")),
-        "model_link": safe_get(safe_get(m, "model_link"), "modelLink"),
+        "model_link": safe_get(safe_get(m, "model_link"), "link"),
         "phys_unit": safe_get(safe_get(m, "phys_unit"), "unit"),
         "read_write": _bool_flag(safe_get(m, "read_write")),
         "ref_memory_segment": safe_get(safe_get(m, "ref_memory_segment"), "name"),
@@ -749,19 +773,22 @@ def mod_par_to_dict(session: Any, mp: Any) -> dict[str, Any] | None:
 
 
 def structure_component_to_dict(sc: Any) -> dict[str, Any]:
-    num = safe_get(sc, "number")
-    stl = safe_get(sc, "symbol_type_link")
+    stl = safe_get(sc, "symbol_link") or safe_get(sc, "symbol_type_link")
+    offset = safe_get(sc, "addressOffset")
+    if offset is None:
+        offset = safe_get(sc, "offset")
     return {
         "name": safe_get(sc, "name"),
-        "type_ref": safe_get(sc, "type_ref"),
-        "offset": safe_get(sc, "offset"),
+        "typedefName": safe_get(sc, "typedefName") or safe_get(sc, "type_ref"),
+        "addressOffset": offset,
+        "address_type": safe_get(safe_get(sc, "address_type"), "addressType"),
+        "layout": safe_get(safe_get(sc, "layout"), "indexMode"),
         "matrix_dim": matrix_dim_to_list(safe_get(sc, "matrix_dim")),
-        "number": safe_get(num, "number") if num else None,
         "symbol_type_link": safe_get(stl, "link") if stl else None,
     }
 
 
-def typedef_characteristic_to_dict(tc: Any) -> dict[str, Any]:
+def typedef_characteristic_to_dict(session: Any, tc: Any) -> dict[str, Any]:
     return {
         "name": safe_get(tc, "name"),
         "longIdentifier": safe_get(tc, "longIdentifier"),
@@ -772,7 +799,17 @@ def typedef_characteristic_to_dict(tc: Any) -> dict[str, Any]:
         "lowerLimit": safe_get(tc, "lowerLimit"),
         "upperLimit": safe_get(tc, "upperLimit"),
         "annotation": annotation_to_list(safe_get(tc, "annotation")),
+        "axis_descr": [axis_descr_to_dict(session, ad) for ad in as_list(safe_get(tc, "axis_descr"))],
+        "bit_mask": safe_get(safe_get(tc, "bit_mask"), "mask"),
+        "byte_order": safe_get(safe_get(tc, "byte_order"), "byteOrder"),
+        "discrete": _bool_flag(safe_get(tc, "discrete")),
+        "encoding": safe_get(safe_get(tc, "encoding"), "encoding"),
+        "extended_limits": extended_limits_to_dict(safe_get(tc, "extended_limits")),
+        "format": safe_get(safe_get(tc, "format"), "formatString"),
         "matrix_dim": matrix_dim_to_list(safe_get(tc, "matrix_dim")),
+        "number": safe_get(safe_get(tc, "number"), "number"),
+        "phys_unit": safe_get(safe_get(tc, "phys_unit"), "unit"),
+        "step_size": safe_get(safe_get(tc, "step_size"), "stepSize"),
     }
 
 
@@ -786,23 +823,44 @@ def typedef_measurement_to_dict(tm: Any) -> dict[str, Any]:
         "accuracy": safe_get(tm, "accuracy"),
         "lowerLimit": safe_get(tm, "lowerLimit"),
         "upperLimit": safe_get(tm, "upperLimit"),
+        "address_type": safe_get(safe_get(tm, "address_type"), "addressType"),
+        "bit_mask": safe_get(safe_get(tm, "bit_mask"), "mask"),
         "bit_operation": bit_operation_to_dict(safe_get(tm, "bit_operation")),
+        "byte_order": safe_get(safe_get(tm, "byte_order"), "byteOrder"),
+        "discrete": _bool_flag(safe_get(tm, "discrete")),
+        "error_mask": safe_get(safe_get(tm, "error_mask"), "mask"),
+        "format": safe_get(safe_get(tm, "format"), "formatString"),
+        "layout": safe_get(safe_get(tm, "layout"), "indexMode"),
+        "matrix_dim": matrix_dim_to_list(safe_get(tm, "matrix_dim")),
+        "phys_unit": safe_get(safe_get(tm, "phys_unit"), "unit"),
     }
 
 
 def blob_to_dict(session: Any, b: Any) -> dict[str, Any]:
+    size = safe_get(b, "size")
+    if size is None:
+        size = safe_get(b, "length")
     return {
         "name": safe_get(b, "name"),
         "longIdentifier": safe_get(b, "longIdentifier"),
         "address": safe_get(b, "address"),
-        "length": safe_get(b, "length"),
-        "address_type": safe_get(safe_get(b, "address_type"), "addrType"),
+        "length": size,
+        "address_type": safe_get(safe_get(b, "address_type"), "addressType"),
         "annotation": annotation_to_list(safe_get(b, "annotation")),
         "calibration_access": safe_get(safe_get(b, "calibration_access"), "type"),
         "display_identifier": safe_get(safe_get(b, "display_identifier"), "display_name"),
         "ecu_address_extension": safe_get(safe_get(b, "ecu_address_extension"), "extension"),
         "max_refresh": max_refresh_to_dict(safe_get(b, "max_refresh")),
         "symbol_link": symbol_link_to_dict(safe_get(b, "symbol_link")),
+    }
+
+
+def typedef_blob_to_dict(tb: Any) -> dict[str, Any]:
+    return {
+        "name": safe_get(tb, "name"),
+        "longIdentifier": safe_get(tb, "longIdentifier"),
+        "size": safe_get(tb, "size"),
+        "address_type": safe_get(safe_get(tb, "address_type"), "addressType"),
     }
 
 
@@ -829,7 +887,7 @@ def typedef_axis_to_dict(ta: Any) -> dict[str, Any]:
                 "upperLimit": safe_get(ta.extended_limits, "upperLimit"),
             }
         ),
-        "format": safe_get(safe_get(ta, "format"), "format"),
+        "format": safe_get(safe_get(ta, "format"), "formatString"),
         "guard_rails": _bool_flag(safe_get(ta, "guard_rails")),
         "monotony": safe_get(safe_get(ta, "monotony"), "monotony"),
         "phys_unit": safe_get(safe_get(ta, "phys_unit"), "unit"),
@@ -877,11 +935,13 @@ def record_layout_to_dict(rl: Any) -> dict[str, Any]:
 
 
 def typedef_structure_to_dict(ts: Any) -> dict[str, Any]:
-    stl = safe_get(ts, "symbol_type_link")
+    stl = safe_get(ts, "symbol_link") or safe_get(ts, "symbol_type_link")
     return {
         "name": safe_get(ts, "name"),
         "longIdentifier": safe_get(ts, "longIdentifier"),
         "size": safe_get(ts, "size"),
+        "address_type": safe_get(safe_get(ts, "address_type"), "addressType"),
+        "consistent_exchange": _bool_flag(safe_get(ts, "consistent_exchange")),
         "structure_component": [structure_component_to_dict(sc) for sc in as_list(safe_get(ts, "structure_component"))],
         "symbol_type_link": safe_get(stl, "link") if stl else None,
     }
@@ -1001,10 +1061,13 @@ def module_to_dict(session: Any, mod: Any) -> dict[str, Any]:
         "measurement": [measurement_to_dict(session, m, min_passthrough) for m in as_list(safe_get(mod, "measurement"))],
         "mod_common": mod_common_to_dict(safe_get(mod, "mod_common")),
         "mod_par": mod_par_to_dict(session, safe_get(mod, "mod_par")),
-        "typedef_characteristic": [typedef_characteristic_to_dict(tc) for tc in as_list(safe_get(mod, "typedef_characteristic"))],
+        "typedef_characteristic": [
+            typedef_characteristic_to_dict(session, tc) for tc in as_list(safe_get(mod, "typedef_characteristic"))
+        ],
         "typedef_measurement": [typedef_measurement_to_dict(tm) for tm in as_list(safe_get(mod, "typedef_measurement"))],
         "typedef_structure": [typedef_structure_to_dict(ts) for ts in as_list(safe_get(mod, "typedef_structure"))],
         "typedef_axis": [typedef_axis_to_dict(ta) for ta in as_list(safe_get(mod, "typedef_axis"))],
+        "typedef_blob": [typedef_blob_to_dict(tb) for tb in as_list(safe_get(mod, "typedef_blob"))],
         "unit": [unit_to_dict(u) for u in as_list(safe_get(mod, "unit"))],
         "user_rights": [user_rights_to_dict(ur) for ur in as_list(safe_get(mod, "user_rights"))],
         "variant_coding": variant_coding_to_dict(safe_get(mod, "variant_coding")),

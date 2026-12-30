@@ -361,6 +361,11 @@ ${aml_section.text}
                     ECU_ADDRESS_EXTENSION
                         ${ecu_address_extension.extension}  /* extension */
                     %endif
+                    <% encoding = entry3.encoding %>
+                            %if encoding:
+                    ENCODING
+                        "${encoding.encoding}"  /* encoding */
+                    %endif
                     <% extended_limits = entry3.extended_limits %>
                             %if extended_limits:
                     EXTENDED_LIMITS
@@ -754,6 +759,39 @@ ${aml_section.text}
                     "${entry3.longIdentifier}"  /* longIdentifier */
                     ${entry3.typedefName}  /* typeName */
                     ${entry3.address}  /* address */
+                    <% address_type = entry3.address_type %>
+                            %if address_type:
+                    ADDRESS_TYPE
+                        ${address_type.addressType}  /* addressType */
+                    %endif
+                    <% annotation = entry3.annotation %>
+                            %if annotation:
+                    %for entry4 in annotation:
+                        /begin ANNOTATION
+                            <% annotation_label = entry4.annotation_label %>
+                                      %if annotation_label:
+                              ANNOTATION_LABEL
+                                  "${annotation_label.label}"  /* label */
+                              %endif
+                            <% annotation_origin = entry4.annotation_origin %>
+                                      %if annotation_origin:
+                              ANNOTATION_ORIGIN
+                                  "${annotation_origin.origin}"  /* origin */
+                              %endif
+                            <% annotation_text = entry4.annotation_text %>
+                                      %if annotation_text:
+                              /begin ANNOTATION_TEXT
+                                  ${" ".join(["{1:}{0:}{1:}".format(str(x),  '"' ) for x in annotation_text.text ])}
+                              /end ANNOTATION_TEXT
+                              %endif
+                        /end ANNOTATION
+                    %endfor
+                    %endif
+                    <% calibration_access = entry3.calibration_access %>
+                            %if calibration_access:
+                    CALIBRATION_ACCESS
+                        ${calibration_access.type}  /* type */
+                    %endif
                     <% display_identifier = entry3.display_identifier %>
                             %if display_identifier:
                     DISPLAY_IDENTIFIER
@@ -770,15 +808,74 @@ ${aml_section.text}
                     ${entry4.raw}
                     %endfor
                     %endif
+                    <% layout = entry3.layout %>
+                            %if layout:
+                    LAYOUT
+                        ${layout.indexMode}  /* indexMode */
+                    %endif
                     <% matrix_dim = entry3.matrix_dim %>
                             %if matrix_dim:
                     MATRIX_DIM
                         ${" ".join(["{1:}{0:}{1:}".format(str(x), "") for x in matrix_dim.numbers ])}
                     %endif
+                    <% max_refresh = entry3.max_refresh %>
+                            %if max_refresh:
+                    MAX_REFRESH
+                        ${max_refresh.scalingUnit}  /* scalingUnit */
+                        ${max_refresh.rate}  /* rate */
+                    %endif
                     <% model_link = entry3.model_link %>
                             %if model_link:
                     MODEL_LINK
                         "${model_link.link}"  /* modelLink */
+                    %endif
+                    <% overwrite = entry3.overwrite %>
+                            %if overwrite:
+                    /begin OVERWRITE
+                        ${overwrite.name}  /* name */
+                        ${overwrite.axisNumber}  /* axisNumber */
+                        <% conversion = overwrite.conversion %>
+                                  %if conversion:
+                          CONVERSION
+                              ${conversion.conversionMethod}  /* conversionMethod */
+                          %endif
+                        <% extended_limits = overwrite.extended_limits %>
+                                  %if extended_limits:
+                          EXTENDED_LIMITS
+                              ${extended_limits.lowerLimit}  /* lowerLimit */
+                              ${extended_limits.upperLimit}  /* upperLimit */
+                          %endif
+                        <% format = overwrite.format %>
+                                  %if format:
+                          FORMAT
+                              "${format.formatString}"  /* formatString */
+                          %endif
+                        <% input_quantity = overwrite.input_quantity %>
+                                  %if input_quantity:
+                          INPUT_QUANTITY
+                              ${input_quantity.inputQuantity}  /* inputQuantity */
+                          %endif
+                        <% limits = overwrite.limits %>
+                                  %if limits:
+                          LIMITS
+                              ${limits.lowerLimit}  /* lowerLimit */
+                              ${limits.upperLimit}  /* upperLimit */
+                          %endif
+                        <% monotony = overwrite.monotony %>
+                                  %if monotony:
+                          MONOTONY
+                              ${monotony.monotony}  /* monotony */
+                          %endif
+                        <% phys_unit = overwrite.phys_unit %>
+                                  %if phys_unit:
+                          PHYS_UNIT
+                              "${phys_unit.unit}"  /* unit */
+                          %endif
+                    /end OVERWRITE
+                    %endif
+                    <% read_write = entry3.read_write %>
+                            %if read_write:
+                    READ_WRITE
                     %endif
                     <% symbol_link = entry3.symbol_link %>
                             %if symbol_link:
@@ -823,6 +920,11 @@ ${aml_section.text}
                               %endif
                         /end ANNOTATION
                     %endfor
+                    %endif
+                    <% address_type = entry3.address_type %>
+                            %if address_type:
+                    ADDRESS_TYPE
+                        ${address_type.addressType}  /* addressType */
                     %endif
                     <% array_size = entry3.array_size %>
                             %if array_size:
