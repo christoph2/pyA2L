@@ -1484,8 +1484,19 @@ def test_json_exporter_field_coverage(parser, tmp_path):
             "upperLimit": 100.0,
             "annotation": [],
             "axis_pts_ref": None,
-            "if_data_raw": [],
-            "if_data_parsed": [],
+            "byte_order": None,
+            "curve_axis_ref": None,
+            "deposit": None,
+            "extended_limits": None,
+            "fix_axis_par": None,
+            "fix_axis_par_dist": None,
+            "fix_axis_par_list": None,
+            "format": None,
+            "max_grad": None,
+            "monotony": None,
+            "phys_unit": None,
+            "read_only": False,
+            "step_size": None,
         }
     ]
     assert tc_dict["bit_mask"] == 1

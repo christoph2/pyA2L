@@ -171,6 +171,35 @@ def extended_limits_to_dict(ext_limits_obj: Any) -> dict[str, Any] | None:
     }
 
 
+def fix_axis_par_to_dict(fap_obj: Any) -> dict[str, Any] | None:
+    """FIX_AXIS_PAR as dict."""
+    if not fap_obj:
+        return None
+    return {
+        "offset": safe_get(fap_obj, "offset"),
+        "shift": safe_get(fap_obj, "shift"),
+        "numberapo": safe_get(fap_obj, "numberapo"),
+    }
+
+
+def fix_axis_par_dist_to_dict(fap_obj: Any) -> dict[str, Any] | None:
+    """FIX_AXIS_PAR_DIST as dict."""
+    if not fap_obj:
+        return None
+    return {
+        "offset": safe_get(fap_obj, "offset"),
+        "distance": safe_get(fap_obj, "distance"),
+        "numberapo": safe_get(fap_obj, "numberapo"),
+    }
+
+
+def fix_axis_par_list_to_list(fapl_obj: Any) -> list[Any] | None:
+    """FIX_AXIS_PAR_LIST as a list of axis point values."""
+    if not fapl_obj:
+        return None
+    return list(as_list(safe_get(fapl_obj, "axisPts_Value")))
+
+
 def annotation_to_list(annos: Iterable[Any] | None) -> list[dict[str, Any]]:
     """Convert annotations to simple dicts."""
     result: list[dict[str, Any]] = []
@@ -207,8 +236,19 @@ def axis_descr_to_dict(session: Any, ad: Any) -> dict[str, Any]:
         "upperLimit": safe_get(ad, "upperLimit"),
         "annotation": annotation_to_list(safe_get(ad, "annotation")),
         "axis_pts_ref": safe_get(safe_get(ad, "axis_pts_ref"), "axisPoints"),
-        "if_data_raw": ifdata_raw_list(safe_get(ad, "if_data")),
-        "if_data_parsed": ifdata_parsed_list(session, safe_get(ad, "if_data")),
+        "byte_order": safe_get(safe_get(ad, "byte_order"), "byteOrder"),
+        "curve_axis_ref": safe_get(safe_get(ad, "curve_axis_ref"), "curveAxis"),
+        "deposit": safe_get(safe_get(ad, "deposit"), "mode"),
+        "extended_limits": extended_limits_to_dict(safe_get(ad, "extended_limits")),
+        "fix_axis_par": fix_axis_par_to_dict(safe_get(ad, "fix_axis_par")),
+        "fix_axis_par_dist": fix_axis_par_dist_to_dict(safe_get(ad, "fix_axis_par_dist")),
+        "fix_axis_par_list": fix_axis_par_list_to_list(safe_get(ad, "fix_axis_par_list")),
+        "format": safe_get(safe_get(ad, "format"), "formatString"),
+        "max_grad": safe_get(safe_get(ad, "max_grad"), "maxGradient"),
+        "monotony": safe_get(safe_get(ad, "monotony"), "monotony"),
+        "phys_unit": safe_get(safe_get(ad, "phys_unit"), "unit"),
+        "read_only": _bool_flag(safe_get(ad, "read_only")),
+        "step_size": safe_get(safe_get(ad, "step_size"), "stepSize"),
     }
     return out
 
@@ -446,6 +486,7 @@ def function_to_dict(session: Any, fn: Any) -> dict[str, Any]:
         "name": safe_get(fn, "name"),
         "longIdentifier": safe_get(fn, "longIdentifier"),
         "annotation": annotation_to_list(safe_get(fn, "annotation")),
+        "ar_component": None,
         "def_characteristic": None,
         "function_version": None,
         "in_measurement": None,
@@ -456,6 +497,14 @@ def function_to_dict(session: Any, fn: Any) -> dict[str, Any]:
         "if_data_raw": ifdata_raw_list(safe_get(fn, "if_data")),
         "if_data_parsed": ifdata_parsed_list(session, safe_get(fn, "if_data")),
     }
+
+    ac = safe_get(fn, "ar_component")
+    if ac:
+        apo = safe_get(ac, "ar_prototype_of")
+        out["ar_component"] = {
+            "component_type": safe_get(ac, "component_type"),
+            "ar_prototype_of": safe_get(apo, "name") if apo else None,
+        }
 
     def_char = safe_get(fn, "def_characteristic")
     if def_char and safe_get(def_char, "identifier"):
@@ -688,6 +737,8 @@ def mod_common_to_dict(mc: Any) -> dict[str, Any] | None:
 
     out["byte_order"] = safe_get(safe_get(mc, "byte_order"), "byteOrder")
     out["data_size"] = safe_get(safe_get(mc, "data_size"), "size")
+    out["deposit"] = safe_get(safe_get(mc, "deposit"), "mode")
+    out["s_rec_layout"] = safe_get(safe_get(mc, "s_rec_layout"), "name")
     return out
 
 
@@ -852,6 +903,8 @@ def blob_to_dict(session: Any, b: Any) -> dict[str, Any]:
         "ecu_address_extension": safe_get(safe_get(b, "ecu_address_extension"), "extension"),
         "max_refresh": max_refresh_to_dict(safe_get(b, "max_refresh")),
         "symbol_link": symbol_link_to_dict(safe_get(b, "symbol_link")),
+        "if_data_raw": ifdata_raw_list(safe_get(b, "if_data")),
+        "if_data_parsed": ifdata_parsed_list(session, safe_get(b, "if_data")),
     }
 
 
@@ -901,11 +954,11 @@ def transformer_to_dict(tr: Any) -> dict[str, Any]:
     return {
         "name": safe_get(tr, "name"),
         "version": safe_get(tr, "version"),
-        "dllname32": safe_get(tr, "dllname32"),
-        "dllname64": safe_get(tr, "dllname64"),
+        "executable32": safe_get(tr, "executable32"),
+        "executable64": safe_get(tr, "executable64"),
         "timeout": safe_get(tr, "timeout"),
         "trigger": safe_get(tr, "trigger"),
-        "reverse": safe_get(tr, "reverse"),
+        "inverseTransformer": safe_get(tr, "inverseTransformer"),
         "transformer_in_objects": list(as_list(safe_get(safe_get(tr, "transformer_in_objects"), "identifier"))),
         "transformer_out_objects": list(as_list(safe_get(safe_get(tr, "transformer_out_objects"), "identifier"))),
     }

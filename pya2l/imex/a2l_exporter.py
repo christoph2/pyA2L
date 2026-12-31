@@ -853,6 +853,10 @@ def write_mod_common(out, mod_common_obj: Any | None) -> None:
     if dep and safe_get(dep, "mode"):
         out.write("      DEPOSIT\n")
         out.write(f"        {dep.mode}  /* mode */\n")
+    srl = safe_get(mod_common_obj, "s_rec_layout")
+    if srl and safe_get(srl, "name"):
+        out.write("      S_REC_LAYOUT\n")
+        out.write(f"        {srl.name}  /* name */\n")
     out.write("    /end MOD_COMMON\n\n")
 
 
