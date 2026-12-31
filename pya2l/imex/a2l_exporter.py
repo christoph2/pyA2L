@@ -1214,8 +1214,9 @@ def write_user_rights(out, ur_list: list[Any] | None) -> None:
         if rg:
             for r in rg:
                 out.write("      /begin REF_GROUP\n")
-                out.write("        MULTIPLE\n")
-                out.write(f"        {r.identifier}  /* identifier */\n")
+                identifiers = safe_get(r, "identifier") or []
+                if identifiers:
+                    out.write("        " + " ".join(str(x) for x in identifiers) + "\n")
                 out.write("      /end REF_GROUP\n")
         out.write("    /end USER_RIGHTS\n\n")
 
@@ -1227,8 +1228,9 @@ def write_variant_coding(out, vc: Any | None) -> None:
     for v in safe_get(vc, "var_characteristic") or []:
         out.write("      /begin VAR_CHARACTERISTIC\n")
         out.write(f"        {v.name}  /* name */\n")
-        out.write("      MULTIPLE\n")
-        out.write(f"        {v.criterionName}  /* criterionName */\n")
+        criteria = safe_get(v, "criterionName") or []
+        if criteria:
+            out.write("        " + " ".join(str(x) for x in criteria) + "  /* criterionName */\n")
         va = safe_get(v, "var_address")
         if va and safe_get(va, "address"):
             out.write("        /begin VAR_ADDRESS\n")
@@ -1239,8 +1241,9 @@ def write_variant_coding(out, vc: Any | None) -> None:
         out.write("      /begin VAR_CRITERION\n")
         out.write(f"        {vc_entry.name}  /* name */\n")
         out.write(f'        "{safe_get(vc_entry, "longIdentifier") or ""}"  /* longIdentifier */\n')
-        out.write("      MULTIPLE\n")
-        out.write(f"        {vc_entry.value}  /* value */\n")
+        values = safe_get(vc_entry, "value") or []
+        if values:
+            out.write("        " + " ".join(str(x) for x in values) + "  /* value */\n")
         vm = safe_get(vc_entry, "var_measurement")
         if vm and safe_get(vm, "name"):
             out.write("        VAR_MEASUREMENT\n")
@@ -1250,6 +1253,21 @@ def write_variant_coding(out, vc: Any | None) -> None:
             out.write("        VAR_SELECTION_CHARACTERISTIC\n")
             out.write(f"          {vsc.name}  /* name */\n")
         out.write("      /end VAR_CRITERION\n")
+    for comb in safe_get(vc, "var_forbidden_comb") or []:
+        out.write("      /begin VAR_FORBIDDEN_COMB\n")
+        pairs = safe_get(comb, "pairs") or []
+        pair_values = " ".join(f"{p.criterionName} {p.criterionValue}" for p in pairs)
+        if pair_values:
+            out.write("        " + pair_values + "\n")
+        out.write("      /end VAR_FORBIDDEN_COMB\n")
+    naming = safe_get(vc, "var_naming")
+    if naming and safe_get(naming, "tag"):
+        out.write("      VAR_NAMING\n")
+        out.write(f"        {naming.tag}  /* tag */\n")
+    separator = safe_get(vc, "var_separator")
+    if separator and safe_get(separator, "separator") is not None:
+        out.write("      VAR_SEPARATOR\n")
+        out.write(f'        "{separator.separator}"  /* separator */\n')
     out.write("    /end VARIANT_CODING\n\n")
 
 

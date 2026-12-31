@@ -1077,7 +1077,29 @@ def variant_coding_to_dict(vc: Any) -> dict[str, Any] | None:
             }
         )
 
-    return {"var_characteristic": var_characteristic, "var_criterion": var_criterion}
+    var_forbidden_comb: list[dict[str, Any]] = []
+    for comb in as_list(safe_get(vc, "var_forbidden_comb")):
+        var_forbidden_comb.append(
+            {
+                "pairs": [
+                    {
+                        "criterionName": safe_get(pair, "criterionName"),
+                        "criterionValue": safe_get(pair, "criterionValue"),
+                    }
+                    for pair in as_list(safe_get(comb, "pairs"))
+                ]
+            }
+        )
+
+    naming = safe_get(vc, "var_naming")
+    separator = safe_get(vc, "var_separator")
+    return {
+        "var_characteristic": var_characteristic,
+        "var_criterion": var_criterion,
+        "var_forbidden_comb": var_forbidden_comb,
+        "var_naming": safe_get(naming, "tag") if naming else None,
+        "var_separator": safe_get(separator, "separator") if separator else None,
+    }
 
 
 def module_to_dict(session: Any, mod: Any) -> dict[str, Any]:

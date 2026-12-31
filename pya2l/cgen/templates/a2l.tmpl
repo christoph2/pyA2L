@@ -1133,8 +1133,7 @@ ${aml_section.text}
                                       %if calibration_handle:
                               %for entry5 in calibration_handle:
                                   /begin CALIBRATION_HANDLE
-                              MULTIPLE
-                                      ${entry5.handle}  /* handle */
+                                      ${" ".join([str(x) for x in entry5.handle])}  /* handle */
                                       <% calibration_handle_text = entry5.calibration_handle_text %>
                                                   %if calibration_handle_text:
                                           CALIBRATION_HANDLE_TEXT
@@ -2010,8 +2009,7 @@ ${aml_section.text}
                             %if ref_group:
                     %for entry4 in ref_group:
                         /begin REF_GROUP
-                    MULTIPLE
-                            ${entry4.identifier}  /* identifier */
+                            ${" ".join([str(x) for x in entry4.identifier])}  /* identifier */
                         /end REF_GROUP
                     %endfor
                     %endif
@@ -2026,8 +2024,7 @@ ${aml_section.text}
                     %for entry4 in var_characteristic:
                         /begin VAR_CHARACTERISTIC
                             ${entry4.name}  /* name */
-                    MULTIPLE
-                            ${entry4.criterionName}  /* criterionName */
+                            ${" ".join([str(x) for x in entry4.criterionName])}  /* criterionName */
                             <% var_address = entry4.var_address %>
                                       %if var_address:
                               /begin VAR_ADDRESS
@@ -2043,8 +2040,7 @@ ${aml_section.text}
                         /begin VAR_CRITERION
                             ${entry4.name}  /* name */
                             "${entry4.longIdentifier}"  /* longIdentifier */
-                    MULTIPLE
-                            ${entry4.value}  /* value */
+                            ${" ".join([str(x) for x in entry4.value])}  /* value */
                             <% var_measurement = entry4.var_measurement %>
                                       %if var_measurement:
                               VAR_MEASUREMENT
@@ -2062,6 +2058,7 @@ ${aml_section.text}
                     %if var_forbidden_comb:
                     %for entry4 in var_forbidden_comb:
                         /begin VAR_FORBIDDEN_COMB
+                            ${" ".join(["{} {}".format(pair.criterionName, pair.criterionValue) for pair in entry4.pairs])}  /* pairs */
                         /end VAR_FORBIDDEN_COMB
                     %endfor
                     %endif
