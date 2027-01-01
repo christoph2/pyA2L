@@ -74,6 +74,15 @@ def test_axis_rescale_ok():
 
 
 @requires_compute
+def test_axis_rescale_nonzero_virtual_origin():
+    """Moving the virtual grid must not change the interpolated axis."""
+    axis = (0, 100, 216)
+    virtual = (-128, 64, 127)
+    result = functions.axis_rescale(3, 9, axis, virtual)
+    np.testing.assert_allclose(result, np.interp([-128, -96, -64, -32, 0, 32, 64, 96, 127], virtual, axis))
+
+
+@requires_compute
 def test_axis_rescale_output_length_matches_no_axis_pts():
     """Output array must always have exactly no_axis_pts elements."""
     for no_axis_pts in (3, 5, 9, 17, 33):

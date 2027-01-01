@@ -180,9 +180,9 @@ def axis_rescale(no_rescale_x: int, no_axis_pts: int, axis, virtual):
             kdv = (k * d) + virtual[0]
             if kdv >= virtual[idx + 1]:
                 break
-            k += 1
-            x = axis[idx] + (((k - 1) * d) - virtual[idx]) * (axis[idx + 1] - axis[idx]) / (virtual[idx + 1] - virtual[idx])
+            x = axis[idx] + (kdv - virtual[idx]) * (axis[idx + 1] - axis[idx]) / (virtual[idx + 1] - virtual[idx])
             xs.append(x)
+            k += 1
     xs.append(axis[no_rescale_x - 1])
     return np.array(xs)
 
